@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Wearable Sensor Bridge</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; text-align: center; background: #f4f4f4; }
+        .slider-container { margin: 15px auto; max-width: 420px; padding: 20px; background: white; border-radius: 10px; box-shadow: 0px 4px 10px rgba(0,0,0,0.1); }
+        input[type="range"] { width: 85%; }
+        .watch-box { background: #eef6ff; border: 2px solid #007bff; }
+        .watch-btn { padding: 14px 24px; font-size: 18px; background-color: #007bff; color: white; border: none; border-radius: 10px; cursor: pointer; box-shadow: 0px 4px 6px rgba(0,0,0,0.2); }
+        .watch-btn:active { background-color: #0056b3; transform: scale(0.98); }
+        .watch-btn.connected { background-color: #28a745; }
+        .status-text { margin-top: 12px; font-size: 14px; color: #333; font-weight: bold; }
+        .step-box { background: #e6ffe6; border: 2px solid #00cc66; }
+        .step-btn { margin-top: 15px; padding: 15px 30px; font-size: 18px; background-color: #00cc66; color: white; border: none; border-radius: 10px; cursor: pointer; box-shadow: 0px 4px 6px rgba(0,0,0,0.2); }
+        .step-btn:active { background-color: #00994d; transform: scale(0.98); }
+    </style>
+</head>
+<body>
+    <h2>Wearable Sensor Bridge</h2>
+
+    <!-- Fire-Boltt Smartwatch Bridge -->
+    <div class="slider-container watch-box">
+        <button id="connectWatchBtn" class="watch-btn" onclick="connectWatch()">
+            ⌚ Connect Fire-Boltt Watch
+        </button>
+        <p id="watchStatus" class="status-text">Status: Disconnected (Manual Mode)</p>
+        <p style="font-size: 14px; color: #555; margin: 5px 0 0 0;">
+            🔋 Watch Battery: <strong id="bat_val">--</strong>%
+        </p>
+    </div>
+
+    <!-- Steps -->
+    <div class="slider-container step-box">
+        <h3>🚶‍♂️ Steps: <span id="step_val" style="font-size:40px; color:#00cc66;">0</span></h3>
+        <button class="step-btn" onclick="manualStep()">👣 Tap for 1 Step</button>
+        <p style="color: gray; font-size: 12px; margin-top: 10px;">(Watch connected thakle auto-update hobe)</p>
+    </div>
+
+    <!-- Heart Rate -->
+    <div class="slider-container">
+        <h3>❤️ Heart Rate: <span id="bpm_val">75</span> bpm</h3>
+        <input type="range" id="bpm_slider" min="40" max="150" value="75" oninput="onManualSlider()">
+    </div>
+
+    <!-- SpO2 -->
+    <div class="slider-container">
+        <h3>🩸 Oxygen (SpO2): <span id="spo2_val">98</span> %</h3>
+        <input type="range" id="spo2_slider" min="80" max="100" value="98" oninput="onManualSlider()">
+    </div>
+
+    <script>
+        var socket = io({ transports: ['websocket', 'polling'] });
+        var current_bpm = 75;
+        var current_spo2 = 98;
+        var steps = 0;
+        var calories = 0;
+        var distance = 0;
+        var battery = 0;
+        var isWatchConnected = false;
+        var wakeLock = null;
+        var stepPollTimer = null;
+
+        function emitAllData() {
+            document.getElementById('bpm_val').innerText = current_bpm;
+            document.getElementById('spo2_val').innerText = current_spo2;
+            document.getElementById('step_val').innerText = steps;
+            document.getElementById('bpm_slider').value = current_bpm;
+            document.getElementById('spo2_slider').value = current_spo2;
+
+            socket.emit('sensor_data', {
+                bpm: current_bpm,
+                spo2: current_spo2,
+                steps: steps,
+                calories: calories,
+                distance: distance,
+                battery: battery
+            });
+        }
+
+        function onManualSlider() {
+            current_bpm = Number(document.getElementById('bpm_slider').value);
+            current_spo2 = Number(document.getElementById('spo2_slider').value);
+            emitAllData();
+        }
+
+        function manualStep() {
+            steps++;
+            emitAllData();
+        }
+
+        if (window.DeviceMotionEvent) {
+            var lastShakeTime = 0;
+            window.addEventListener('devicemotion', function(event) {
+                if (isWatchConnected || !event.accelerationIncludingGravity) return;
+                var x = event.accelerationIncludingGravity.x || 0;
+                var y = event.accelerationIncludingGravity.y || 0;
+                var z = event.accelerationIncludingGravity.z || 0;
+                var acceleration = Math.sqrt(x*x + y*y + z*z);
+                var currentTime = new Date().getTime();
+
+                if (acceleration > 13 && (currentTime - lastShakeTime) > 500) {
+                    manualStep();
+                    lastShakeTime = currentTime;
+                }
+            });
+        }
+
+        async function keepScreenAwake() {
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                }
+            } catch (err) {
+                console.log('WakeLock skip:', err);
+            }
+        }
+
+        async function connectWatch() {
+            const statusEl = document.getElementById('watchStatus');
+            const btn = document.getElementById('connectWatchBtn');
+
+            if (!navigator.bluetooth) {
+                statusEl.innerText = 'Error: Web Bluetooth supported noy (Android Chrome + HTTPS use koro)';
+                return;
+            }
+
+            try {
+                statusEl.innerText = 'Status: Searching watch...';
+
+                const device = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: [0x180d, 0x180f, 0xfeea, 0xfee7]
+                });
+
+                statusEl.innerText = 'Status: Connecting to ' + (device.name || 'Watch') + '...';
+                const server = await device.gatt.connect();
+                isWatchConnected = true;
+                await keepScreenAwake();
+
+                // 1. Battery (0x180F -> 0x2A19)
+                try {
+                    const batService = await server.getPrimaryService(0x180f);
+                    const batChar = await batService.getCharacteristic(0x2a19);
+                    const batVal = await batChar.readValue();
+                    battery = batVal.getUint8(0);
+                    document.getElementById('bat_val').innerText = battery;
+                } catch (e) { console.log('Battery skip:', e); }
+
+                // 2. Live Heart Rate (0x180D -> 0x2A37)
+                try {
+                    const hrService = await server.getPrimaryService(0x180d);
+                    const hrChar = await hrService.getCharacteristic(0x2a37);
+                    await hrChar.startNotifications();
+                    hrChar.addEventListener('characteristicvaluechanged', (event) => {
+                        const val = event.target.value;
+                        const flags = val.getUint8(0);
+                        const bpm = (flags & 0x01) ? val.getUint16(1, true) : val.getUint8(1);
+                        if (bpm > 0) {
+                            current_bpm = bpm;
+                            emitAllData();
+                        }
+                    });
+                } catch (e) { console.log('HR skip:', e); }
+
+                // 3. SpO2 (0xFEE3) & Activity (0xFEE1)
+                try {
+                    const customService = await server.getPrimaryService(0xfeea);
+
+                    const fee3Char = await customService.getCharacteristic(0xfee3);
+                    await fee3Char.startNotifications();
+                    fee3Char.addEventListener('characteristicvaluechanged', (event) => {
+                        const bytes = new Uint8Array(event.target.value.buffer);
+                        if (bytes.length >= 6 && bytes[4] === 107 && bytes[5] > 0) {
+                            current_spo2 = bytes[5];
+                            emitAllData();
+                        } else if (bytes.length >= 6 && bytes[4] === 109 && bytes[5] > 0) {
+                            current_bpm = bytes[5];
+                            emitAllData();
+                        }
+                    });
+
+                    const fee1Char = await customService.getCharacteristic(0xfee1);
+                    const parseFee1 = (val) => {
+                        const b = new Uint8Array(val.buffer);
+                        if (b.length >= 9) {
+                            const newSteps = b[0] + (b[1] << 8) + (b[2] << 16);
+                            distance = b[3] + (b[4] << 8) + (b[5] << 16);
+                            calories = b[6] + (b[7] << 8) + (b[8] << 16);
+                            if (newSteps > 0) {
+                                steps = newSteps;
+                                emitAllData();
+                            }
+                        }
+                    };
+                    await fee1Char.startNotifications();
+                    fee1Char.addEventListener('characteristicvaluechanged', (e) => parseFee1(e.target.value));
+                    try { parseFee1(await fee1Char.readValue()); } catch (e) {}
+                } catch (e) { console.log('Custom service skip:', e); }
+
+                // 4. Steps Service (0xFEE7 -> 0xFEA1) + 1 sec Fast Polling
+                try {
+                    const stepService = await server.getPrimaryService(0xfee7);
+                    const stepChar = await stepService.getCharacteristic(0xfea1);
+                    const parseSteps = (val) => {
+                        const bytes = new Uint8Array(val.buffer);
+                        if (bytes.length >= 4 && (bytes[0] & 0x01)) {
+                            const s = bytes[1] + (bytes[2] << 8) + (bytes[3] << 16);
+                            if (s !== steps) {
+                                steps = s;
+                                emitAllData();
+                            }
+                        }
+                    };
+                    parseSteps(await stepChar.readValue());
+                    await stepChar.startNotifications();
+                    stepChar.addEventListener('characteristicvaluechanged', (e) => parseSteps(e.target.value));
+
+                    let isReading = false;
+                    if (stepPollTimer) clearInterval(stepPollTimer);
+                    stepPollTimer = setInterval(async () => {
+                        if (!isWatchConnected || isReading) return;
+                        isReading = true;
+                        try {
+                            parseSteps(await stepChar.readValue());
+                        } catch (e) {}
+                        isReading = false;
+                    }, 1000);
+                } catch (e) { console.log('Steps skip:', e); }
+
+                btn.classList.add('connected');
+                btn.innerText = '✅ Watch Connected';
+                statusEl.innerText = 'Status: Streaming Live from ' + (device.name || 'Fire-Boltt');
+                emitAllData();
+
+                device.addEventListener('gattserverdisconnected', () => {
+                    isWatchConnected = false;
+                    if (stepPollTimer) clearInterval(stepPollTimer);
+                    btn.classList.remove('connected');
+                    btn.innerText = '⌚ Connect Fire-Boltt Watch';
+                    statusEl.innerText = 'Status: Disconnected ❌ (Manual Mode)';
+                });
+
+            } catch (error) {
+                statusEl.innerText = 'Error: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>

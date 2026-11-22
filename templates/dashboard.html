@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wearable Device Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    
+    <style>
+        body {
+            background-color: #121212;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        .header h1 { color: #00ff00; }
+        
+        /* Audio Button Style */
+        #audioBtn {
+            background-color: #ff1744;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .dashboard-grid {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-radius: 10px;
+            width: 180px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            border-top: 4px solid;
+            position: relative;
+        }
+        .metric-card h4 {
+            margin: 0 0 10px 0;
+            color: #aaaaaa;
+            font-weight: normal;
+        }
+        .metric-card h2 {
+            margin: 0;
+            font-size: 28px;
+        }
+        .unit { font-size: 14px; color: #888888; }
+        
+        /* Oxygen Status Badge */
+        #oxy-status {
+            margin-top: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background-color: #333;
+        }
+
+        .chart-container {
+            width: 90%;
+            max-width: 900px;
+            margin: 0 auto;
+            background-color: #051405;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid #004d00;
+            box-shadow: inset 0 0 20px rgba(0, 255, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Live Wearable Dashboard</h1>
+        <p>Real-Time Health & Fitness Tracking</p>
+        <!-- Click to unlock browser audio policy -->
+        <button id="audioBtn">Turn On Voice Alerts 🔊</button>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="metric-card" style="border-top-color: #ff1744;">
+            <h4>Heart Rate</h4>
+            <h2 id="heart-rate">0 <span class="unit">bpm</span></h2>
+        </div>
+        
+        <div class="metric-card" style="border-top-color: #00e676;">
+            <h4>Oxygen (SpO2)</h4>
+            <h2 id="oxygen">0 <span class="unit">%</span></h2>
+            <!-- Safety Level Indicator -->
+            <div id="oxy-status">Waiting for data...</div>
+        </div>
+        
+        <div class="metric-card" style="border-top-color: #29b6f6;">
+            <h4>Steps</h4>
+            <h2 id="steps">0 <span class="unit">steps</span></h2>
+        </div>
+
+        <div class="metric-card" style="border-top-color: #ffa000;">
+            <h4>Distance Walked</h4>
+            <h2 id="distance">0.00 <span class="unit">meters</span></h2>
+        </div>
+
+        <div class="metric-card" style="border-top-color: #ab47bc;">
+            <h4>Calories Burned</h4>
+            <h2 id="calories">0.00 <span class="unit">kcal</span></h2>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="liveChart" height="80"></canvas>
+    </div>
+
+    <script>
+        const socket = io();
+        
+        let lastHeartRate = 0;
+        let isSpeaking = false;
+        let audioEnabled = false;
+
+        // ---------------------------------------------------------
+        // ENABLE AUDIO SYSTEM (Bypasses Chrome Autoplay Policy)
+        // ---------------------------------------------------------
+        document.getElementById('audioBtn').addEventListener('click', function() {
+            audioEnabled = true;
+            this.style.backgroundColor = '#00e676'; // Turns green
+            this.innerText = 'Voice Alerts On ✅';
+            
+            // Speak a confirmation message instantly
+            let initMessage = new SpeechSynthesisUtterance("System initialized. Voice alerts are now active.");
+            window.speechSynthesis.speak(initMessage);
+        });
+
+        // ---------------------------------------------------------
+        // REAL-TIME GRAPH SETUP
+        // ---------------------------------------------------------
+        const ctx = document.getElementById('liveChart').getContext('2d');
+        const liveChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Live Heart Rate (bpm)',
+                    data: [],
+                    borderColor: '#00ff00',
+                    borderWidth: 3,
+                    pointBackgroundColor: '#00ff00',
+                    pointRadius: 3,
+                    fill: false,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { display: false },
+                    y: { suggestedMin: 50, suggestedMax: 150, grid: { color: '#003300' } }
+                }
+            }
+        });
+
+        
+        socket.on('update_dashboard', function(data) {
+            
+            let hr = data.heart_rate !== undefined ? data.heart_rate : (data.heartRate !== undefined ? data.heartRate : (data.bpm !== undefined ? data.bpm : data.hr));
+            let ox = data.oxygen !== undefined ? data.oxygen : data.spo2;
+            let st = data.steps;
+
+            // 1. Update Heart Rate & Voice Alert
+            if (hr !== undefined) {
+                document.getElementById('heart-rate').innerHTML = hr + ' <span class="unit">bpm</span>';
+                
+                // Graph Update
+                const currentTime = new Date().toLocaleTimeString();
+                liveChart.data.labels.push(currentTime);
+                liveChart.data.datasets[0].data.push(hr);
+                if (liveChart.data.labels.length > 20) {
+                    liveChart.data.labels.shift();
+                    liveChart.data.datasets[0].data.shift();
+                }
+                liveChart.update();
+
+                // Voice Alert (Only if button was clicked and HR > 120)
+                if (audioEnabled && hr > 120 && hr !== lastHeartRate && !isSpeaking) {
+                    let warningMessage = new SpeechSynthesisUtterance("Warning! High heart rate detected. Please rest.");
+                    warningMessage.onstart = function() { isSpeaking = true; };
+                    warningMessage.onend = function() { isSpeaking = false; };
+                    window.speechSynthesis.speak(warningMessage);
+                }
+                lastHeartRate = hr;
+            }
+
+            // 2. Update Oxygen & Safety Status
+            if (ox !== undefined) {
+                document.getElementById('oxygen').innerHTML = ox + ' <span class="unit">%</span>';
+                
+                let oxyStatus = document.getElementById('oxy-status');
+                if (ox >= 95) {
+                    oxyStatus.innerText = "Safe Level";
+                    oxyStatus.style.color = "#00e676"; // Green
+                } else if (ox >= 90) {
+                    oxyStatus.innerText = "Warning: Low";
+                    oxyStatus.style.color = "#ffa000"; // Orange
+                } else if (ox > 0) {
+                    oxyStatus.innerText = "Danger: Hypoxia";
+                    oxyStatus.style.color = "#ff1744"; // Red
+                }
+            }
+
+            // 3. Update Steps, Distance & Calories
+            if (st !== undefined) {
+                document.getElementById('steps').innerHTML = st + ' <span class="unit">steps</span>';
+                document.getElementById('distance').innerHTML = (st * 0.76).toFixed(2) + ' <span class="unit">meters</span>';
+                document.getElementById('calories').innerHTML = (st * 0.04).toFixed(2) + ' <span class="unit">kcal</span>';
+            }
+        });
+    </script>
+</body>
+</html>
