@@ -7,7 +7,6 @@
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0b1120" />
 
-  <!-- Socket.IO, Chart.js & Leaflet Map (Free CDNs) -->
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -18,7 +17,6 @@
       --bg: #070d19;
       --sidebar: #0b1324;
       --panel: #111c33;
-      --panel-soft: rgba(17, 28, 51, 0.72);
       --border: rgba(148, 163, 184, 0.14);
       --primary: #38bdf8;
       --green: #10b981;
@@ -39,7 +37,6 @@
       overflow-x: hidden;
     }
 
-    /* Sidebar */
     .sidebar {
       width: 260px;
       background: var(--sidebar);
@@ -77,12 +74,7 @@
     .brand h1 { font-size: 1.1rem; font-weight: 700; }
     .brand small { font-size: 0.72rem; color: var(--primary); text-transform: uppercase; letter-spacing: 0.8px; }
 
-    .nav-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 20px;
-    }
+    .nav-list { display: flex; flex-direction: column; gap: 6px; margin-top: 20px; }
 
     .nav-btn {
       display: flex;
@@ -108,21 +100,9 @@
       color: #fff;
     }
 
-    .sidebar-footer {
-      border-top: 1px solid var(--border);
-      padding-top: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .sidebar-footer { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
 
-    .doc-card {
-      background: rgba(2, 6, 23, 0.5);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-    }
-
+    .doc-card { background: rgba(2, 6, 23, 0.5); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
     .doc-name { font-size: 0.88rem; font-weight: 700; color: #fff; }
     .doc-role { font-size: 0.75rem; color: var(--primary); margin-top: 2px; }
     .doc-email { font-size: 0.72rem; color: var(--muted); margin-top: 2px; word-break: break-all; }
@@ -140,17 +120,8 @@
       font-weight: 600;
     }
 
-    .logout-btn:hover { background: rgba(244, 63, 94, 0.24); }
+    .main { margin-left: 260px; flex: 1; padding: 22px 28px 40px; min-width: 0; }
 
-    /* Main Content */
-    .main {
-      margin-left: 260px;
-      flex: 1;
-      padding: 22px 28px 40px;
-      min-width: 0;
-    }
-
-    /* Top Bar */
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -165,12 +136,7 @@
     .topbar-left h2 { font-size: 1.45rem; font-weight: 700; }
     .topbar-left p { font-size: 0.84rem; color: var(--muted); margin-top: 3px; }
 
-    .badge-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
     .pill {
       display: inline-flex;
@@ -201,11 +167,9 @@
       cursor: pointer;
     }
 
-    /* Sections */
     .tab-section { display: none; }
     .tab-section.active { display: block; }
 
-    /* Alert Banner */
     .alert-banner {
       display: flex;
       flex-wrap: wrap;
@@ -217,19 +181,10 @@
       margin-bottom: 22px;
       border: 1px solid rgba(16, 185, 129, 0.35);
       background: rgba(16, 185, 129, 0.1);
-      transition: all 0.25s;
     }
 
-    .alert-banner.WARNING {
-      border-color: rgba(245, 158, 11, 0.55);
-      background: rgba(245, 158, 11, 0.14);
-    }
-
-    .alert-banner.CRITICAL {
-      border-color: rgba(244, 63, 94, 0.75);
-      background: rgba(244, 63, 94, 0.18);
-      animation: pulseRed 1.5s infinite;
-    }
+    .alert-banner.WARNING { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); }
+    .alert-banner.CRITICAL { border-color: rgba(244, 63, 94, 0.75); background: rgba(244, 63, 94, 0.18); animation: pulseRed 1.5s infinite; }
 
     @keyframes pulseRed {
       0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35); }
@@ -250,148 +205,62 @@
       cursor: pointer;
     }
 
-    .btn-danger {
-      background: linear-gradient(135deg, #f43f5e, #e11d48);
-    }
+    .btn-danger { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+    .btn-green { background: linear-gradient(135deg, #10b981, #059669); }
 
-    .btn-green {
-      background: linear-gradient(135deg, #10b981, #059669);
-    }
+    .vitals-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
 
-    /* Vitals Grid */
-    .vitals-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 16px;
-      margin-bottom: 22px;
-    }
-
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 20px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.82rem;
-      color: var(--muted);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .card-val {
-      font-size: 2.35rem;
-      font-weight: 800;
-      margin: 10px 0 6px;
-      letter-spacing: -0.5px;
-    }
-
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 20px; position: relative; overflow: hidden; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .card-val { font-size: 2.35rem; font-weight: 800; margin: 10px 0 6px; letter-spacing: -0.5px; }
     .card-unit { font-size: 0.95rem; font-weight: 600; color: var(--muted); margin-left: 4px; }
     .card-foot { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
 
-    .tag {
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-    }
+    .tag { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
     .tag-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; }
     .tag-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .tag-crit { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
     .tag-charge { background: rgba(250, 204, 21, 0.2); color: #fde047; }
 
-    /* Chart + Multi-Hardware Layout */
-    .split-grid {
-      display: grid;
-      grid-template-columns: 1.7fr 1fr;
-      gap: 16px;
-    }
-
+    .split-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; }
     .chart-wrap { height: 260px; margin-top: 12px; }
 
-    .hw-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    .hw-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: rgba(2, 6, 23, 0.45);
-      border: 1px solid var(--border);
-      font-size: 0.86rem;
-    }
-
+    .hw-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .hw-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: rgba(2, 6, 23, 0.45); border: 1px solid var(--border); font-size: 0.86rem; }
     .hw-item strong { color: #fff; display: block; }
     .hw-item span { font-size: 0.76rem; color: var(--muted); }
     .hw-val { font-weight: 700; color: var(--primary); font-size: 0.92rem; }
 
-    /* Nearby Doctors Section */
-    .doc-controls {
-      display: flex;
-      flex-wrap: wrap;
+    /* Nearby Doctors & In-App Route Bar */
+    .doc-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .doc-controls select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: #fff; font-size: 0.86rem; }
+
+    .route-bar {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .doc-controls select {
-      padding: 9px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: #fff;
-      font-size: 0.86rem;
-    }
-
-    .map-grid {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 16px;
-    }
-
-    #doctorsMap {
-      height: 460px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      z-index: 1;
-    }
-
-    .places-list {
-      max-height: 460px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       gap: 10px;
-      padding-right: 4px;
+      font-size: 0.88rem;
     }
 
-    .place-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-    }
+    .map-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+    #doctorsMap { height: 470px; border-radius: 16px; border: 1px solid var(--border); z-index: 1; }
 
+    .places-list { max-height: 470px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+    .place-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; transition: border-color 0.2s; }
+    .place-card.selected { border-color: var(--primary); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4); }
     .place-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .place-name { font-weight: 700; font-size: 0.94rem; }
     .place-dist { font-size: 0.76rem; color: var(--primary); font-weight: 700; white-space: nowrap; }
     .place-addr { font-size: 0.8rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.4; }
     .place-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .place-actions a {
+    .place-actions button, .place-actions a {
       padding: 6px 11px;
       border-radius: 8px;
       font-size: 0.78rem;
@@ -400,34 +269,15 @@
       background: rgba(56, 189, 248, 0.14);
       color: #7dd3fc;
       border: 1px solid rgba(56, 189, 248, 0.3);
+      cursor: pointer;
     }
+    .place-actions button:hover { background: rgba(56, 189, 248, 0.28); }
 
-    /* Forms & Tables */
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-      margin-top: 14px;
-    }
-
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
     .field label { display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
-    .field input {
-      width: 100%;
-      padding: 11px 13px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(2, 6, 23, 0.6);
-      color: #fff;
-      font-size: 0.9rem;
-    }
+    .field input { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border); background: rgba(2, 6, 23, 0.6); color: #fff; font-size: 0.9rem; }
 
-    .audit-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-
+    .audit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.84rem; }
     th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
@@ -438,12 +288,7 @@
     }
 
     @media (max-width: 768px) {
-      .sidebar {
-        position: static;
-        width: 100%;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-      }
+      .sidebar { position: static; width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
       body { flex-direction: column; }
       .main { margin-left: 0; padding: 16px; }
       .vitals-grid, .audit-grid, .form-grid { grid-template-columns: 1fr; }
@@ -484,7 +329,6 @@
 
   <!-- MAIN CONTENT -->
   <main class="main">
-    <!-- TOP BAR -->
     <header class="topbar">
       <div class="topbar-left">
         <h2 id="pageTitle">Live Patient Telemetry</h2>
@@ -498,9 +342,7 @@
       </div>
     </header>
 
-    <!-- ===================================== -->
-    <!-- TAB 1: LIVE MONITOR                   -->
-    <!-- ===================================== -->
+    <!-- TAB 1: LIVE MONITOR -->
     <section id="tab-monitor" class="tab-section active">
       <div id="alertBanner" class="alert-banner">
         <div>
@@ -512,7 +354,6 @@
         </button>
       </div>
 
-      <!-- 6 Primary Cards -->
       <div class="vitals-grid">
         <div class="card">
           <div class="card-head"><span>❤️ Heart Rate</span> <span id="hrTag" class="tag tag-ok">Normal</span></div>
@@ -551,7 +392,6 @@
         </div>
       </div>
 
-      <!-- Live Chart + Multi-Hardware Panel -->
       <div class="split-grid">
         <div class="card">
           <div class="card-head">
@@ -590,16 +430,14 @@
       </div>
     </section>
 
-    <!-- ===================================== -->
-    <!-- TAB 2: NEARBY DOCTORS & HOSPITALS     -->
-    <!-- ===================================== -->
+    <!-- TAB 2: NEARBY DOCTORS & HOSPITALS (IN-APP ROUTING) -->
     <section id="tab-doctors" class="tab-section">
       <div class="card" style="margin-bottom:16px;">
         <div class="doc-controls">
           <div>
             <h3 style="font-size:1.1rem;">🏥 Emergency Nearby Doctors, Clinics & Hospitals</h3>
             <p id="docScanSummary" style="font-size:0.84rem; color:var(--muted); margin-top:4px;">
-              Click "Scan My Location" to find verified nearby medical centers and total available doctors/hospitals.
+              Click "Scan My Location" to view nearby hospitals & plot live routes right inside this app.
             </p>
           </div>
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -611,21 +449,25 @@
             <button class="btn-action btn-green" onclick="scanNearbyDoctors()">📍 Scan My Location</button>
           </div>
         </div>
+
+        <!-- In-App Live Route Summary Bar -->
+        <div id="routeInfoBar" class="route-bar">
+          <span id="routeInfoText">Calculating route...</span>
+          <button class="btn-action btn-danger" style="padding:5px 11px; font-size:0.78rem;" onclick="clearInAppRoute()">✖ Clear Route</button>
+        </div>
       </div>
 
       <div class="map-grid">
         <div id="doctorsMap"></div>
         <div class="places-list" id="placesList">
           <div class="place-card" style="color:var(--muted); text-align:center; padding:32px;">
-            No scan run yet. Click <strong>"Scan My Location"</strong> above to detect nearby hospitals & doctors.
+            Click <strong>"Scan My Location"</strong> above to detect nearby hospitals & doctors.
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ===================================== -->
-    <!-- TAB 3: EMERGENCY EMAIL / SMS ALERTS   -->
-    <!-- ===================================== -->
+    <!-- TAB 3: EMERGENCY EMAIL / SMS ALERTS -->
     <section id="tab-alerts" class="tab-section">
       <div class="card" style="margin-bottom:16px;">
         <h3 style="font-size:1.08rem;">🚨 Automated Emergency Email & SMS Alert Settings</h3>
@@ -673,9 +515,7 @@
       </div>
     </section>
 
-    <!-- ===================================== -->
-    <!-- TAB 4: ZERO-RETENTION PRIVACY SHIELD  -->
-    <!-- ===================================== -->
+    <!-- TAB 4: ZERO-RETENTION PRIVACY SHIELD -->
     <section id="tab-privacy" class="tab-section">
       <div class="audit-grid">
         <div class="card">
@@ -707,9 +547,6 @@
   </main>
 
   <script>
-    // ==========================================
-    // 1. TAB NAVIGATION & PWA INSTALL
-    // ==========================================
     const tabTitles = {
       monitor: 'Live Patient Telemetry',
       doctors: 'Emergency Nearby Doctors & Hospitals',
@@ -732,12 +569,10 @@
     }
 
     function jumpToEmergencyDoctors() {
-      const docBtn = document.querySelectorAll('.nav-btn')[1];
-      showTab('doctors', docBtn);
+      showTab('doctors', document.querySelectorAll('.nav-btn')[1]);
       scanNearbyDoctors();
     }
 
-    // PWA Install Prompt
     let deferredPrompt;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -757,9 +592,7 @@
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
 
-    // ==========================================
-    // 2. LIVE HEART RATE CHART (CHART.JS)
-    // ==========================================
+    // LIVE HEART RATE CHART
     const hrLabels = [];
     const hrPoints = [];
     const hrChart = new Chart(document.getElementById('hrChart'), {
@@ -788,9 +621,7 @@
       }
     });
 
-    // ==========================================
-    // 3. REAL-TIME WEBSOCKET UPDATES
-    // ==========================================
+    // WEBSOCKET UPDATES
     const socket = io();
     let latestPatientLat = null;
     let latestPatientLng = null;
@@ -800,7 +631,6 @@
       document.getElementById('sourceLabel').textContent = d.source || 'Standby';
       document.getElementById('deviceNameMini').textContent = d.device_name || 'Not Connected';
 
-      // Heart Rate
       const hr = d.heart_rate || 0;
       document.getElementById('hrVal').textContent = hr > 0 ? hr : '--';
       const hrTag = document.getElementById('hrTag');
@@ -809,7 +639,6 @@
       else if (hr < 60 || hr > 100) { hrTag.textContent = hr < 60 ? 'Low (Bradycardia)' : 'High (Tachycardia)'; hrTag.className = 'tag tag-warn'; }
       else { hrTag.textContent = 'Normal'; hrTag.className = 'tag tag-ok'; }
 
-      // SpO2
       const spo2 = d.spo2 || 0;
       document.getElementById('spo2Val').textContent = spo2 > 0 ? spo2 : '--';
       const spo2Tag = document.getElementById('spo2Tag');
@@ -818,7 +647,6 @@
       else if (spo2 < 95) { spo2Tag.textContent = 'Low SpO2'; spo2Tag.className = 'tag tag-warn'; }
       else { spo2Tag.textContent = 'Normal'; spo2Tag.className = 'tag tag-ok'; }
 
-      // Battery & Charging
       document.getElementById('batVal').textContent = d.battery !== null && d.battery !== undefined ? d.battery : '--';
       const chargeTag = document.getElementById('chargeTag');
       const chargeText = document.getElementById('chargeText');
@@ -832,12 +660,10 @@
         chargeText.textContent = d.battery !== null && d.battery < 20 ? '⚠️ Low Battery' : 'Discharging Normally';
       }
 
-      // Activity
       document.getElementById('stepsVal').textContent = d.steps || 0;
       document.getElementById('calVal').textContent = d.calories || 0;
       document.getElementById('distVal').textContent = Number(d.distance || 0).toFixed(2);
 
-      // Extended Hardware
       document.getElementById('bpVal').textContent = (d.bp_sys && d.bp_dia) ? `${d.bp_sys} / ${d.bp_dia} mmHg` : '-- / -- mmHg';
       document.getElementById('tempVal').textContent = d.temperature ? `${d.temperature} °F` : '-- °F';
       document.getElementById('glucVal').textContent = d.glucose ? `${d.glucose} mg/dL` : '-- mg/dL';
@@ -848,7 +674,6 @@
         document.getElementById('gpsVal').textContent = `${Number(d.lat).toFixed(4)}, ${Number(d.lng).toFixed(4)}`;
       }
 
-      // Clinical Alert Banner
       const banner = document.getElementById('alertBanner');
       const level = d.alert_level || 'NORMAL';
       banner.className = 'alert-banner ' + level;
@@ -858,7 +683,6 @@
       document.getElementById('alertMessage').textContent = d.alert_message || 'All vitals normal.';
       document.getElementById('emergencyFindBtn').style.display = (level === 'CRITICAL' || level === 'WARNING') ? 'inline-block' : 'none';
 
-      // Push to live HR Chart
       if (hr > 0) {
         hrLabels.push(d.timestamp);
         hrPoints.push(hr);
@@ -872,29 +696,39 @@
       document.getElementById('lastPurgeText').textContent = p.last_purge || 'Never';
     });
 
-    socket.on('emergency_alert_triggered', () => {
-      loadEmergencyConfig();
-    });
+    socket.on('emergency_alert_triggered', () => { loadEmergencyConfig(); });
 
     // ==========================================
-    // 4. NEARBY DOCTORS MAP & SCANNER
+    // NEARBY DOCTORS + IN-APP LIVE ROUTING
     // ==========================================
     let map = null;
     let markersLayer = null;
+    let routeLayer = null;
+    let userCurrentLat = 22.6200;
+    let userCurrentLng = 88.4150;
+    let scannedPlaces = [];
 
     function initMapIfNeeded() {
       if (map) return;
-      map = L.map('doctorsMap').setView([22.5726, 88.3639], 13);
+      map = L.map('doctorsMap').setView([userCurrentLat, userCurrentLng], 13);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
       }).addTo(map);
       markersLayer = L.layerGroup().addTo(map);
+      routeLayer = L.layerGroup().addTo(map);
+    }
+
+    function clearInAppRoute() {
+      if (routeLayer) routeLayer.clearLayers();
+      document.getElementById('routeInfoBar').style.display = 'none';
+      document.querySelectorAll('.place-card').forEach(c => c.classList.remove('selected'));
     }
 
     function scanNearbyDoctors() {
       initMapIfNeeded();
+      clearInAppRoute();
       const summary = document.getElementById('docScanSummary');
-      summary.textContent = 'Scanning GPS location and searching nearby doctors, clinics & hospitals...';
+      summary.textContent = 'Scanning GPS location and loading nearby doctors & hospitals...';
 
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -903,65 +737,120 @@
             if (latestPatientLat && latestPatientLng) {
               fetchNearbyPlaces(latestPatientLat, latestPatientLng);
             } else {
-              summary.textContent = 'Location permission denied. Using Kolkata default center for preview...';
-              fetchNearbyPlaces(22.5726, 88.3639);
+              summary.textContent = 'Using Dum Dum default center for preview...';
+              fetchNearbyPlaces(22.6200, 88.4150);
             }
           },
           { enableHighAccuracy: true, timeout: 8000 }
         );
       } else {
-        fetchNearbyPlaces(latestPatientLat || 22.5726, latestPatientLng || 88.3639);
+        fetchNearbyPlaces(latestPatientLat || 22.6200, latestPatientLng || 88.4150);
       }
     }
 
     async function fetchNearbyPlaces(lat, lng) {
+      userCurrentLat = lat;
+      userCurrentLng = lng;
       const radius = document.getElementById('radiusSelect').value;
       const summary = document.getElementById('docScanSummary');
       const listEl = document.getElementById('placesList');
 
       map.setView([lat, lng], 14);
       markersLayer.clearLayers();
-      L.circleMarker([lat, lng], { radius: 9, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.9 })
-        .bindPopup('<b>Your / Patient Location</b>').addTo(markersLayer);
+      routeLayer.clearLayers();
+
+      L.circleMarker([lat, lng], {
+        radius: 9,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#0ea5e9',
+        fillOpacity: 1
+      }).bindPopup('<b>📍 Your Current Location</b>').addTo(markersLayer);
 
       try {
         const res = await fetch(`/api/nearby-doctors?lat=${lat}&lng=${lng}&radius=${radius}`);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Scan failed');
 
-        summary.innerHTML = `Found <strong>${data.total_count}</strong> hospitals, clinics & doctors within <strong>${data.radius_km} km</strong> of your location.`;
+        scannedPlaces = data.places || [];
+        summary.innerHTML = `Found <strong>${data.total_count}</strong> hospitals, clinics & doctors. Click <strong>"Show Route in App"</strong> on any card to view live distance & path right here.`;
 
-        if (!data.places.length) {
-          listEl.innerHTML = `<div class="place-card" style="color:var(--muted);">No medical centers found within ${data.radius_km} km. Try increasing the radius to 8 km.</div>`;
+        if (!scannedPlaces.length) {
+          listEl.innerHTML = `<div class="place-card" style="color:var(--muted);">No medical centers found. Try increasing radius.</div>`;
           return;
         }
 
-        listEl.innerHTML = data.places.map(p => {
-          L.marker([p.lat, p.lng]).bindPopup(`<b>${p.name}</b><br>${p.type} (${p.distance_km} km)`).addTo(markersLayer);
+        listEl.innerHTML = scannedPlaces.map((p, idx) => {
+          const marker = L.marker([p.lat, p.lng])
+            .bindPopup(`<b>${p.name}</b><br>${p.type} (${p.distance_km} km)<br><button onclick="showInAppRoute(${idx})" style="margin-top:6px;padding:4px 8px;background:#0ea5e9;color:#fff;border:none;border-radius:6px;cursor:pointer;">Show Route Here</button>`)
+            .addTo(markersLayer);
+
           const phoneBtn = p.phone ? `<a href="tel:${p.phone}">📞 Call ${p.phone}</a>` : '';
           const emgBadge = p.emergency ? `<span class="tag tag-crit" style="margin-left:6px;">Emergency</span>` : '';
           return `
-            <div class="place-card">
+            <div class="place-card" id="place-card-${idx}">
               <div class="place-top">
                 <div class="place-name">${p.name} ${emgBadge}</div>
                 <div class="place-dist">${p.distance_km} km</div>
               </div>
               <div class="place-addr">${p.type} • ${p.address}</div>
               <div class="place-actions">
-                <a href="${p.maps_url}" target="_blank">🗺️ Directions</a>
+                <button onclick="showInAppRoute(${idx})">🗺️ Show Route in App</button>
                 ${phoneBtn}
               </div>
             </div>
           `;
         }).join('');
       } catch (err) {
-        summary.textContent = 'Could not reach map server. Please try again in a few seconds.';
+        summary.textContent = 'Could not reach server. Please try again.';
       }
     }
 
-    // ==========================================
-    // 5. EMERGENCY CONTACT & PRIVACY ACTIONS
-    // ==========================================
+    async function showInAppRoute(idx) {
+      const place = scannedPlaces[idx];
+      if (!place || !map) return;
+
+      document.querySelectorAll('.place-card').forEach(c => c.classList.remove('selected'));
+      const cardEl = document.getElementById(`place-card-${idx}`);
+      if (cardEl) cardEl.classList.add('selected');
+
+      const bar = document.getElementById('routeInfoBar');
+      const infoText = document.getElementById('routeInfoText');
+      bar.style.display = 'flex';
+      infoText.innerHTML = `⏳ Calculating road route to <strong>${place.name}</strong>...`;
+
+      routeLayer.clearLayers();
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${userCurrentLng},${userCurrentLat};${place.lng},${place.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
+          const r = data.routes[0];
+          const roadKm = (r.distance / 1000).toFixed(2);
+          const mins = Math.max(1, Math.round(r.duration / 60));
+
+          const geoLine = L.geoJSON(r.geometry, {
+            style: { color: '#38bdf8', weight: 5, opacity: 0.92 }
+          }).addTo(routeLayer);
+
+          map.fitBounds(geoLine.getBounds(), { padding: [40, 40] });
+          infoText.innerHTML = `🚗 <strong>${place.name}</strong> • Road Distance: <strong>${roadKm} km</strong> • Est. Time: <strong>~${mins} min</strong>`;
+          return;
+        }
+      } catch (e) {}
+
+      // Fallback direct line if OSRM server is slow
+      const directLine = L.polyline(
+        [[userCurrentLat, userCurrentLng], [place.lat, place.lng]],
+        { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
+      ).addTo(routeLayer);
+      map.fitBounds(directLine.getBounds(), { padding: [45, 45] });
+      infoText.innerHTML = `📍 <strong>${place.name}</strong> • Direct Distance: <strong>${place.distance_km} km</strong>`;
+    }
+
+    // EMERGENCY CONTACT & PRIVACY ACTIONS
     async function loadEmergencyConfig() {
       try {
         const res = await fetch('/api/emergency-contact');
