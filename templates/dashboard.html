@@ -1,230 +1,1027 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wearable Device Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
-    
-    <style>
-        body {
-            background-color: #121212;
-            color: #ffffff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 20px;
-            text-align: center;
-        }
-        .header h1 { color: #00ff00; }
-        
-        /* Audio Button Style */
-        #audioBtn {
-            background-color: #ff1744;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            font-size: 16px;
-            border-radius: 5px;
-            cursor: pointer;
-            margin-bottom: 20px;
-            font-weight: bold;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VitalSync Cloud — Live Clinical Console</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0b1120" />
 
-        .dashboard-grid {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
-            margin-bottom: 30px;
-        }
-        .metric-card {
-            background-color: #1e1e1e;
-            padding: 20px;
-            border-radius: 10px;
-            width: 180px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-            border-top: 4px solid;
-            position: relative;
-        }
-        .metric-card h4 {
-            margin: 0 0 10px 0;
-            color: #aaaaaa;
-            font-weight: normal;
-        }
-        .metric-card h2 {
-            margin: 0;
-            font-size: 28px;
-        }
-        .unit { font-size: 14px; color: #888888; }
-        
-        /* Oxygen Status Badge */
-        #oxy-status {
-            margin-top: 10px;
-            font-size: 14px;
-            font-weight: bold;
-            padding: 4px 8px;
-            border-radius: 4px;
-            background-color: #333;
-        }
+  <!-- Socket.IO, Chart.js & Leaflet Map (Free CDNs) -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-        .chart-container {
-            width: 90%;
-            max-width: 900px;
-            margin: 0 auto;
-            background-color: #051405;
-            padding: 20px;
-            border-radius: 10px;
-            border: 2px solid #004d00;
-            box-shadow: inset 0 0 20px rgba(0, 255, 0, 0.1);
-        }
-    </style>
+  <style>
+    :root {
+      --bg: #070d19;
+      --sidebar: #0b1324;
+      --panel: #111c33;
+      --panel-soft: rgba(17, 28, 51, 0.72);
+      --border: rgba(148, 163, 184, 0.14);
+      --primary: #38bdf8;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --purple: #a78bfa;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 22px 16px;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
+    }
+
+    .brand h1 { font-size: 1.1rem; font-weight: 700; }
+    .brand small { font-size: 0.72rem; color: var(--primary); text-transform: uppercase; letter-spacing: 0.8px; }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 20px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s;
+    }
+
+    .nav-btn:hover { background: rgba(56, 189, 248, 0.08); color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(16, 185, 129, 0.12));
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #fff;
+    }
+
+    .sidebar-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .doc-card {
+      background: rgba(2, 6, 23, 0.5);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .doc-name { font-size: 0.88rem; font-weight: 700; color: #fff; }
+    .doc-role { font-size: 0.75rem; color: var(--primary); margin-top: 2px; }
+    .doc-email { font-size: 0.72rem; color: var(--muted); margin-top: 2px; word-break: break-all; }
+
+    .logout-btn {
+      display: block;
+      text-align: center;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      color: #fda4af;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .logout-btn:hover { background: rgba(244, 63, 94, 0.24); }
+
+    /* Main Content */
+    .main {
+      margin-left: 260px;
+      flex: 1;
+      padding: 22px 28px 40px;
+      min-width: 0;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left h2 { font-size: 1.45rem; font-weight: 700; }
+    .topbar-left p { font-size: 0.84rem; color: var(--muted); margin-top: 3px; }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #cbd5e1;
+    }
+
+    .pill.live { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #6ee7b7; }
+    .pill.privacy { border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); color: #7dd3fc; cursor: pointer; }
+    .pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+    .install-btn {
+      display: none;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Sections */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* Alert Banner */
+    .alert-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      margin-bottom: 22px;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.1);
+      transition: all 0.25s;
+    }
+
+    .alert-banner.WARNING {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    .alert-banner.CRITICAL {
+      border-color: rgba(244, 63, 94, 0.75);
+      background: rgba(244, 63, 94, 0.18);
+      animation: pulseRed 1.5s infinite;
+    }
+
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); }
+    }
+
+    .alert-title { font-weight: 700; font-size: 0.98rem; }
+    .alert-sub { font-size: 0.84rem; color: #cbd5e1; margin-top: 3px; }
+
+    .btn-action {
+      padding: 9px 15px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #fff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #f43f5e, #e11d48);
+    }
+
+    .btn-green {
+      background: linear-gradient(135deg, #10b981, #059669);
+    }
+
+    /* Vitals Grid */
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .card-val {
+      font-size: 2.35rem;
+      font-weight: 800;
+      margin: 10px 0 6px;
+      letter-spacing: -0.5px;
+    }
+
+    .card-unit { font-size: 0.95rem; font-weight: 600; color: var(--muted); margin-left: 4px; }
+    .card-foot { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+
+    .tag {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .tag-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .tag-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .tag-crit { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+    .tag-charge { background: rgba(250, 204, 21, 0.2); color: #fde047; }
+
+    /* Chart + Multi-Hardware Layout */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.7fr 1fr;
+      gap: 16px;
+    }
+
+    .chart-wrap { height: 260px; margin-top: 12px; }
+
+    .hw-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .hw-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.45);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+
+    .hw-item strong { color: #fff; display: block; }
+    .hw-item span { font-size: 0.76rem; color: var(--muted); }
+    .hw-val { font-weight: 700; color: var(--primary); font-size: 0.92rem; }
+
+    /* Nearby Doctors Section */
+    .doc-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .doc-controls select {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #fff;
+      font-size: 0.86rem;
+    }
+
+    .map-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+    }
+
+    #doctorsMap {
+      height: 460px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+
+    .places-list {
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .place-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .place-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .place-name { font-weight: 700; font-size: 0.94rem; }
+    .place-dist { font-size: 0.76rem; color: var(--primary); font-weight: 700; white-space: nowrap; }
+    .place-addr { font-size: 0.8rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.4; }
+    .place-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .place-actions a {
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    /* Forms & Tables */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .field label { display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
+    .field input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(2, 6, 23, 0.6);
+      color: #fff;
+      font-size: 0.9rem;
+    }
+
+    .audit-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.84rem; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+
+    @media (max-width: 1024px) {
+      .vitals-grid { grid-template-columns: repeat(2, 1fr); }
+      .split-grid, .map-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      .sidebar {
+        position: static;
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      body { flex-direction: column; }
+      .main { margin-left: 0; padding: 16px; }
+      .vitals-grid, .audit-grid, .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
 
-    <div class="header">
-        <h1>Live Wearable Dashboard</h1>
-        <p>Real-Time Health & Fitness Tracking</p>
-        <!-- Click to unlock browser audio policy -->
-        <button id="audioBtn">Turn On Voice Alerts 🔊</button>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-icon">🫀</div>
+        <div>
+          <h1>VitalSync Cloud</h1>
+          <small>Clinical Web App</small>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-btn active" onclick="showTab('monitor', this)">📊 Live Monitor</button>
+        <button class="nav-btn" onclick="showTab('doctors', this)">🏥 Nearby Doctors</button>
+        <button class="nav-btn" onclick="showTab('alerts', this)">🚨 Alert Settings</button>
+        <button class="nav-btn" onclick="showTab('privacy', this)">🛡️ Privacy Shield</button>
+        <a class="nav-btn" href="/sensor" target="_blank" style="text-decoration:none;">📱 Open Hardware Hub ↗</a>
+      </nav>
     </div>
 
-    <div class="dashboard-grid">
-        <div class="metric-card" style="border-top-color: #ff1744;">
-            <h4>Heart Rate</h4>
-            <h2 id="heart-rate">0 <span class="unit">bpm</span></h2>
-        </div>
-        
-        <div class="metric-card" style="border-top-color: #00e676;">
-            <h4>Oxygen (SpO2)</h4>
-            <h2 id="oxygen">0 <span class="unit">%</span></h2>
-            <!-- Safety Level Indicator -->
-            <div id="oxy-status">Waiting for data...</div>
-        </div>
-        
-        <div class="metric-card" style="border-top-color: #29b6f6;">
-            <h4>Steps</h4>
-            <h2 id="steps">0 <span class="unit">steps</span></h2>
-        </div>
-
-        <div class="metric-card" style="border-top-color: #ffa000;">
-            <h4>Distance Walked</h4>
-            <h2 id="distance">0.00 <span class="unit">meters</span></h2>
-        </div>
-
-        <div class="metric-card" style="border-top-color: #ab47bc;">
-            <h4>Calories Burned</h4>
-            <h2 id="calories">0.00 <span class="unit">kcal</span></h2>
-        </div>
+    <div class="sidebar-footer">
+      <div class="doc-card">
+        <div class="doc-name">{{ doctor.full_name }}</div>
+        <div class="doc-role">{{ doctor.specialty }}</div>
+        <div class="doc-email">{{ doctor.email }}</div>
+      </div>
+      <a href="/logout" class="logout-btn">Sign Out</a>
     </div>
+  </aside>
 
-    <div class="chart-container">
-        <canvas id="liveChart" height="80"></canvas>
-    </div>
+  <!-- MAIN CONTENT -->
+  <main class="main">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h2 id="pageTitle">Live Patient Telemetry</h2>
+        <p id="lastUpdateText">Waiting for smartwatch or phone sensor stream...</p>
+      </div>
 
-    <script>
-        const socket = io();
-        
-        let lastHeartRate = 0;
-        let isSpeaking = false;
-        let audioEnabled = false;
+      <div class="badge-row">
+        <span class="pill live" id="sourcePill"><span class="pill-dot"></span> <span id="sourceLabel">Standby</span></span>
+        <span class="pill privacy" onclick="showTab('privacy', document.querySelectorAll('.nav-btn')[3])">🛡️ 0 Bytes Stored on Disk</span>
+        <button id="installAppBtn" class="install-btn">⬇ Install App</button>
+      </div>
+    </header>
 
-        // ---------------------------------------------------------
-        // ENABLE AUDIO SYSTEM (Bypasses Chrome Autoplay Policy)
-        // ---------------------------------------------------------
-        document.getElementById('audioBtn').addEventListener('click', function() {
-            audioEnabled = true;
-            this.style.backgroundColor = '#00e676'; // Turns green
-            this.innerText = 'Voice Alerts On ✅';
-            
-            // Speak a confirmation message instantly
-            let initMessage = new SpeechSynthesisUtterance("System initialized. Voice alerts are now active.");
-            window.speechSynthesis.speak(initMessage);
-        });
+    <!-- ===================================== -->
+    <!-- TAB 1: LIVE MONITOR                   -->
+    <!-- ===================================== -->
+    <section id="tab-monitor" class="tab-section active">
+      <div id="alertBanner" class="alert-banner">
+        <div>
+          <div class="alert-title" id="alertTitle">✅ Clinical Status: NORMAL</div>
+          <div class="alert-sub" id="alertMessage">All vitals within safe clinical range (HR 60–100 BPM, SpO2 ≥ 95%).</div>
+        </div>
+        <button class="btn-action btn-danger" id="emergencyFindBtn" style="display:none;" onclick="jumpToEmergencyDoctors()">
+          🏥 Find Nearest Emergency Doctor
+        </button>
+      </div>
 
-        // ---------------------------------------------------------
-        // REAL-TIME GRAPH SETUP
-        // ---------------------------------------------------------
-        const ctx = document.getElementById('liveChart').getContext('2d');
-        const liveChart = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: [],
-                datasets: [{
-                    label: 'Live Heart Rate (bpm)',
-                    data: [],
-                    borderColor: '#00ff00',
-                    borderWidth: 3,
-                    pointBackgroundColor: '#00ff00',
-                    pointRadius: 3,
-                    fill: false,
-                    tension: 0.3
-                }]
-            },
-            options: {
-                plugins: { legend: { display: false } },
-                scales: {
-                    x: { display: false },
-                    y: { suggestedMin: 50, suggestedMax: 150, grid: { color: '#003300' } }
-                }
+      <!-- 6 Primary Cards -->
+      <div class="vitals-grid">
+        <div class="card">
+          <div class="card-head"><span>❤️ Heart Rate</span> <span id="hrTag" class="tag tag-ok">Normal</span></div>
+          <div class="card-val" style="color:#fb7185;"><span id="hrVal">--</span><span class="card-unit">BPM</span></div>
+          <div class="card-foot"><span>Safe: 60–100 BPM</span> <span id="deviceNameMini">No Watch</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>🩸 Blood Oxygen (SpO2)</span> <span id="spo2Tag" class="tag tag-ok">Normal</span></div>
+          <div class="card-val" style="color:#38bdf8;"><span id="spo2Val">--</span><span class="card-unit">%</span></div>
+          <div class="card-foot"><span>Safe: ≥ 95%</span> <span>Pulse Oximetry</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>🔋 Device Battery</span> <span id="chargeTag" class="tag tag-ok">Standby</span></div>
+          <div class="card-val" style="color:#34d399;"><span id="batVal">--</span><span class="card-unit">%</span></div>
+          <div class="card-foot"><span id="chargeText">Not Charging</span> <span>Live Power</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>👟 Steps Today</span> <span class="tag tag-ok">Active</span></div>
+          <div class="card-val" style="color:#a78bfa;"><span id="stepsVal">0</span><span class="card-unit">steps</span></div>
+          <div class="card-foot"><span>Real-time Pedometer</span> <span>Watch / Phone</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>🔥 Calories Burned</span> <span class="tag tag-ok">Metabolic</span></div>
+          <div class="card-val" style="color:#fb923c;"><span id="calVal">0</span><span class="card-unit">kcal</span></div>
+          <div class="card-foot"><span>Estimated Expenditure</span> <span>Live Sync</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>📍 Distance Covered</span> <span class="tag tag-ok">Activity</span></div>
+          <div class="card-val" style="color:#2dd4bf;"><span id="distVal">0.00</span><span class="card-unit">km</span></div>
+          <div class="card-foot"><span>Stride Tracking</span> <span>Auto Calculated</span></div>
+        </div>
+      </div>
+
+      <!-- Live Chart + Multi-Hardware Panel -->
+      <div class="split-grid">
+        <div class="card">
+          <div class="card-head">
+            <span>📈 Live Heart Rate Waveform (Real-Time WebSocket)</span>
+            <span style="color:var(--primary);">Auto-Streaming</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="hrChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>🩺 Extended Multi-Hardware Sensors</span>
+            <span style="color:var(--green);">BLE Hub Ready</span>
+          </div>
+          <div class="hw-list">
+            <div class="hw-item">
+              <div><strong>Blood Pressure Monitor</strong><span>BLE Service 0x1810</span></div>
+              <div class="hw-val" id="bpVal">-- / -- mmHg</div>
+            </div>
+            <div class="hw-item">
+              <div><strong>Digital Thermometer</strong><span>BLE Service 0x1809</span></div>
+              <div class="hw-val" id="tempVal">-- °F</div>
+            </div>
+            <div class="hw-item">
+              <div><strong>Blood Glucometer</strong><span>BLE Service 0x1808</span></div>
+              <div class="hw-val" id="glucVal">-- mg/dL</div>
+            </div>
+            <div class="hw-item">
+              <div><strong>Patient GPS Location</strong><span>Emergency Geo-Tag</span></div>
+              <div class="hw-val" id="gpsVal">Not Shared</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================== -->
+    <!-- TAB 2: NEARBY DOCTORS & HOSPITALS     -->
+    <!-- ===================================== -->
+    <section id="tab-doctors" class="tab-section">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="doc-controls">
+          <div>
+            <h3 style="font-size:1.1rem;">🏥 Emergency Nearby Doctors, Clinics & Hospitals</h3>
+            <p id="docScanSummary" style="font-size:0.84rem; color:var(--muted); margin-top:4px;">
+              Click "Scan My Location" to find verified nearby medical centers and total available doctors/hospitals.
+            </p>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <select id="radiusSelect">
+              <option value="2000">Within 2 km</option>
+              <option value="4000" selected>Within 4 km</option>
+              <option value="8000">Within 8 km</option>
+            </select>
+            <button class="btn-action btn-green" onclick="scanNearbyDoctors()">📍 Scan My Location</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="map-grid">
+        <div id="doctorsMap"></div>
+        <div class="places-list" id="placesList">
+          <div class="place-card" style="color:var(--muted); text-align:center; padding:32px;">
+            No scan run yet. Click <strong>"Scan My Location"</strong> above to detect nearby hospitals & doctors.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================== -->
+    <!-- TAB 3: EMERGENCY EMAIL / SMS ALERTS   -->
+    <!-- ===================================== -->
+    <section id="tab-alerts" class="tab-section">
+      <div class="card" style="margin-bottom:16px;">
+        <h3 style="font-size:1.08rem;">🚨 Automated Emergency Email & SMS Alert Settings</h3>
+        <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">
+          If Heart Rate drops below 50 BPM, exceeds 120 BPM, or SpO2 falls below 92% for 3 consecutive readings, an automatic alert is sent with a 5-minute anti-spam cooldown.
+        </p>
+
+        <div class="form-grid">
+          <div class="field">
+            <label>Patient Name</label>
+            <input type="text" id="cfgPatient" placeholder="e.g., Grandfather / Patient #01" />
+          </div>
+          <div class="field">
+            <label>Emergency Contact Email</label>
+            <input type="email" id="cfgEmail" placeholder="family@gmail.com" />
+          </div>
+          <div class="field">
+            <label>Emergency Mobile Number (with +91)</label>
+            <input type="tel" id="cfgPhone" placeholder="+919876543210" />
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end; gap:10px;">
+            <button class="btn-action btn-green" onclick="saveEmergencyConfig()">💾 Save Contact</button>
+            <button class="btn-action btn-danger" onclick="sendTestAlert()">🔔 Send Test Alert</button>
+          </div>
+        </div>
+        <p id="cfgStatus" style="font-size:0.82rem; color:var(--green); margin-top:10px;"></p>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:1.02rem;">📜 Recent Dispatched Alerts Log</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Trigger Reason</th>
+              <th>Vitals</th>
+              <th>Email Status</th>
+              <th>SMS Status</th>
+            </tr>
+          </thead>
+          <tbody id="alertHistoryBody">
+            <tr><td colspan="5" style="color:var(--muted); text-align:center;">No emergency alerts triggered yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================================== -->
+    <!-- TAB 4: ZERO-RETENTION PRIVACY SHIELD  -->
+    <!-- ===================================== -->
+    <section id="tab-privacy" class="tab-section">
+      <div class="audit-grid">
+        <div class="card">
+          <div class="card-head"><span>💾 Health Data on Disk</span></div>
+          <div class="card-val" style="color:var(--green);">0 <span class="card-unit">Bytes</span></div>
+          <div class="card-foot"><span>Ephemeral RAM-Only Stream</span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>🔒 Transport Security</span></div>
+          <div class="card-val" style="color:var(--primary); font-size:1.7rem;">HTTPS / WSS</div>
+          <div class="card-foot"><span>End-to-End TLS Encrypted</span></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>📡 Live Packets Streamed</span></div>
+          <div class="card-val" style="color:var(--purple);" id="packetCount">0</div>
+          <div class="card-foot"><span>Last Purge: <span id="lastPurgeText">Never</span></span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:1.08rem; margin-bottom:10px;">🛡️ Verifiable Zero-Leak Architecture Guarantee</h3>
+        <p style="font-size:0.88rem; color:#cbd5e1; line-height:1.65; margin-bottom:16px;">
+          VitalSync Cloud is engineered with a strict <strong>Zero-Retention Health Policy</strong>. Your smartwatch Heart Rate, SpO2, Steps, and GPS coordinates are <strong>never written to any database, log file, or third-party analytics server</strong>. Telemetry flows strictly through temporary server RAM and vanishes permanently when the session ends or when you click Purge below.
+        </p>
+        <button class="btn-action btn-danger" onclick="purgeSessionData()">🗑️ Purge All Live RAM Data Immediately</button>
+        <span id="purgeStatus" style="margin-left:12px; font-size:0.84rem; color:var(--green);"></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. TAB NAVIGATION & PWA INSTALL
+    // ==========================================
+    const tabTitles = {
+      monitor: 'Live Patient Telemetry',
+      doctors: 'Emergency Nearby Doctors & Hospitals',
+      alerts: 'Automated Email & SMS Alert Settings',
+      privacy: 'Zero-Retention Privacy Shield'
+    };
+
+    function showTab(tabId, btnEl) {
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      if (btnEl) btnEl.classList.add('active');
+      document.getElementById('pageTitle').textContent = tabTitles[tabId] || 'VitalSync Cloud';
+
+      if (tabId === 'doctors') {
+        initMapIfNeeded();
+        setTimeout(() => { if (map) map.invalidateSize(); }, 200);
+      }
+      if (tabId === 'alerts') loadEmergencyConfig();
+    }
+
+    function jumpToEmergencyDoctors() {
+      const docBtn = document.querySelectorAll('.nav-btn')[1];
+      showTab('doctors', docBtn);
+      scanNearbyDoctors();
+    }
+
+    // PWA Install Prompt
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installAppBtn').style.display = 'inline-block';
+    });
+
+    document.getElementById('installAppBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installAppBtn').style.display = 'none';
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    // ==========================================
+    // 2. LIVE HEART RATE CHART (CHART.JS)
+    // ==========================================
+    const hrLabels = [];
+    const hrPoints = [];
+    const hrChart = new Chart(document.getElementById('hrChart'), {
+      type: 'line',
+      data: {
+        labels: hrLabels,
+        datasets: [{
+          label: 'Heart Rate (BPM)',
+          data: hrPoints,
+          borderColor: '#fb7185',
+          backgroundColor: 'rgba(251, 113, 133, 0.14)',
+          borderWidth: 2.5,
+          tension: 0.35,
+          fill: true,
+          pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148,163,184,0.08)' } },
+          y: { suggestedMin: 45, suggestedMax: 135, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    // ==========================================
+    // 3. REAL-TIME WEBSOCKET UPDATES
+    // ==========================================
+    const socket = io();
+    let latestPatientLat = null;
+    let latestPatientLng = null;
+
+    socket.on('vitals_update', (d) => {
+      document.getElementById('lastUpdateText').textContent = `Last synced at ${d.timestamp} • Device: ${d.device_name}`;
+      document.getElementById('sourceLabel').textContent = d.source || 'Standby';
+      document.getElementById('deviceNameMini').textContent = d.device_name || 'Not Connected';
+
+      // Heart Rate
+      const hr = d.heart_rate || 0;
+      document.getElementById('hrVal').textContent = hr > 0 ? hr : '--';
+      const hrTag = document.getElementById('hrTag');
+      if (hr === 0) { hrTag.textContent = 'Waiting'; hrTag.className = 'tag tag-ok'; }
+      else if (hr < 50 || hr > 120) { hrTag.textContent = hr < 50 ? 'Critical Low' : 'Critical High'; hrTag.className = 'tag tag-crit'; }
+      else if (hr < 60 || hr > 100) { hrTag.textContent = hr < 60 ? 'Low (Bradycardia)' : 'High (Tachycardia)'; hrTag.className = 'tag tag-warn'; }
+      else { hrTag.textContent = 'Normal'; hrTag.className = 'tag tag-ok'; }
+
+      // SpO2
+      const spo2 = d.spo2 || 0;
+      document.getElementById('spo2Val').textContent = spo2 > 0 ? spo2 : '--';
+      const spo2Tag = document.getElementById('spo2Tag');
+      if (spo2 === 0) { spo2Tag.textContent = 'Waiting'; spo2Tag.className = 'tag tag-ok'; }
+      else if (spo2 < 92) { spo2Tag.textContent = 'Critical Low'; spo2Tag.className = 'tag tag-crit'; }
+      else if (spo2 < 95) { spo2Tag.textContent = 'Low SpO2'; spo2Tag.className = 'tag tag-warn'; }
+      else { spo2Tag.textContent = 'Normal'; spo2Tag.className = 'tag tag-ok'; }
+
+      // Battery & Charging
+      document.getElementById('batVal').textContent = d.battery !== null && d.battery !== undefined ? d.battery : '--';
+      const chargeTag = document.getElementById('chargeTag');
+      const chargeText = document.getElementById('chargeText');
+      if (d.charging) {
+        chargeTag.textContent = '⚡ Charging';
+        chargeTag.className = 'tag tag-charge';
+        chargeText.textContent = 'Power Connected';
+      } else {
+        chargeTag.textContent = d.battery !== null ? 'On Battery' : 'Standby';
+        chargeTag.className = 'tag tag-ok';
+        chargeText.textContent = d.battery !== null && d.battery < 20 ? '⚠️ Low Battery' : 'Discharging Normally';
+      }
+
+      // Activity
+      document.getElementById('stepsVal').textContent = d.steps || 0;
+      document.getElementById('calVal').textContent = d.calories || 0;
+      document.getElementById('distVal').textContent = Number(d.distance || 0).toFixed(2);
+
+      // Extended Hardware
+      document.getElementById('bpVal').textContent = (d.bp_sys && d.bp_dia) ? `${d.bp_sys} / ${d.bp_dia} mmHg` : '-- / -- mmHg';
+      document.getElementById('tempVal').textContent = d.temperature ? `${d.temperature} °F` : '-- °F';
+      document.getElementById('glucVal').textContent = d.glucose ? `${d.glucose} mg/dL` : '-- mg/dL';
+
+      if (d.lat && d.lng) {
+        latestPatientLat = d.lat;
+        latestPatientLng = d.lng;
+        document.getElementById('gpsVal').textContent = `${Number(d.lat).toFixed(4)}, ${Number(d.lng).toFixed(4)}`;
+      }
+
+      // Clinical Alert Banner
+      const banner = document.getElementById('alertBanner');
+      const level = d.alert_level || 'NORMAL';
+      banner.className = 'alert-banner ' + level;
+      document.getElementById('alertTitle').textContent =
+        level === 'CRITICAL' ? '🚨 CRITICAL HEALTH ALERT' :
+        level === 'WARNING' ? '⚠️ CLINICAL WARNING' : '✅ Clinical Status: NORMAL';
+      document.getElementById('alertMessage').textContent = d.alert_message || 'All vitals normal.';
+      document.getElementById('emergencyFindBtn').style.display = (level === 'CRITICAL' || level === 'WARNING') ? 'inline-block' : 'none';
+
+      // Push to live HR Chart
+      if (hr > 0) {
+        hrLabels.push(d.timestamp);
+        hrPoints.push(hr);
+        if (hrLabels.length > 20) { hrLabels.shift(); hrPoints.shift(); }
+        hrChart.update('none');
+      }
+    });
+
+    socket.on('privacy_update', (p) => {
+      document.getElementById('packetCount').textContent = p.packets_streamed || 0;
+      document.getElementById('lastPurgeText').textContent = p.last_purge || 'Never';
+    });
+
+    socket.on('emergency_alert_triggered', () => {
+      loadEmergencyConfig();
+    });
+
+    // ==========================================
+    // 4. NEARBY DOCTORS MAP & SCANNER
+    // ==========================================
+    let map = null;
+    let markersLayer = null;
+
+    function initMapIfNeeded() {
+      if (map) return;
+      map = L.map('doctorsMap').setView([22.5726, 88.3639], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function scanNearbyDoctors() {
+      initMapIfNeeded();
+      const summary = document.getElementById('docScanSummary');
+      summary.textContent = 'Scanning GPS location and searching nearby doctors, clinics & hospitals...';
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => fetchNearbyPlaces(pos.coords.latitude, pos.coords.longitude),
+          () => {
+            if (latestPatientLat && latestPatientLng) {
+              fetchNearbyPlaces(latestPatientLat, latestPatientLng);
+            } else {
+              summary.textContent = 'Location permission denied. Using Kolkata default center for preview...';
+              fetchNearbyPlaces(22.5726, 88.3639);
             }
-        });
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      } else {
+        fetchNearbyPlaces(latestPatientLat || 22.5726, latestPatientLng || 88.3639);
+      }
+    }
 
-        
-        socket.on('update_dashboard', function(data) {
-            
-            let hr = data.heart_rate !== undefined ? data.heart_rate : (data.heartRate !== undefined ? data.heartRate : (data.bpm !== undefined ? data.bpm : data.hr));
-            let ox = data.oxygen !== undefined ? data.oxygen : data.spo2;
-            let st = data.steps;
+    async function fetchNearbyPlaces(lat, lng) {
+      const radius = document.getElementById('radiusSelect').value;
+      const summary = document.getElementById('docScanSummary');
+      const listEl = document.getElementById('placesList');
 
-            // 1. Update Heart Rate & Voice Alert
-            if (hr !== undefined) {
-                document.getElementById('heart-rate').innerHTML = hr + ' <span class="unit">bpm</span>';
-                
-                // Graph Update
-                const currentTime = new Date().toLocaleTimeString();
-                liveChart.data.labels.push(currentTime);
-                liveChart.data.datasets[0].data.push(hr);
-                if (liveChart.data.labels.length > 20) {
-                    liveChart.data.labels.shift();
-                    liveChart.data.datasets[0].data.shift();
-                }
-                liveChart.update();
+      map.setView([lat, lng], 14);
+      markersLayer.clearLayers();
+      L.circleMarker([lat, lng], { radius: 9, color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.9 })
+        .bindPopup('<b>Your / Patient Location</b>').addTo(markersLayer);
 
-                // Voice Alert (Only if button was clicked and HR > 120)
-                if (audioEnabled && hr > 120 && hr !== lastHeartRate && !isSpeaking) {
-                    let warningMessage = new SpeechSynthesisUtterance("Warning! High heart rate detected. Please rest.");
-                    warningMessage.onstart = function() { isSpeaking = true; };
-                    warningMessage.onend = function() { isSpeaking = false; };
-                    window.speechSynthesis.speak(warningMessage);
-                }
-                lastHeartRate = hr;
-            }
+      try {
+        const res = await fetch(`/api/nearby-doctors?lat=${lat}&lng=${lng}&radius=${radius}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Scan failed');
 
-            // 2. Update Oxygen & Safety Status
-            if (ox !== undefined) {
-                document.getElementById('oxygen').innerHTML = ox + ' <span class="unit">%</span>';
-                
-                let oxyStatus = document.getElementById('oxy-status');
-                if (ox >= 95) {
-                    oxyStatus.innerText = "Safe Level";
-                    oxyStatus.style.color = "#00e676"; // Green
-                } else if (ox >= 90) {
-                    oxyStatus.innerText = "Warning: Low";
-                    oxyStatus.style.color = "#ffa000"; // Orange
-                } else if (ox > 0) {
-                    oxyStatus.innerText = "Danger: Hypoxia";
-                    oxyStatus.style.color = "#ff1744"; // Red
-                }
-            }
+        summary.innerHTML = `Found <strong>${data.total_count}</strong> hospitals, clinics & doctors within <strong>${data.radius_km} km</strong> of your location.`;
 
-            // 3. Update Steps, Distance & Calories
-            if (st !== undefined) {
-                document.getElementById('steps').innerHTML = st + ' <span class="unit">steps</span>';
-                document.getElementById('distance').innerHTML = (st * 0.76).toFixed(2) + ' <span class="unit">meters</span>';
-                document.getElementById('calories').innerHTML = (st * 0.04).toFixed(2) + ' <span class="unit">kcal</span>';
-            }
-        });
-    </script>
+        if (!data.places.length) {
+          listEl.innerHTML = `<div class="place-card" style="color:var(--muted);">No medical centers found within ${data.radius_km} km. Try increasing the radius to 8 km.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = data.places.map(p => {
+          L.marker([p.lat, p.lng]).bindPopup(`<b>${p.name}</b><br>${p.type} (${p.distance_km} km)`).addTo(markersLayer);
+          const phoneBtn = p.phone ? `<a href="tel:${p.phone}">📞 Call ${p.phone}</a>` : '';
+          const emgBadge = p.emergency ? `<span class="tag tag-crit" style="margin-left:6px;">Emergency</span>` : '';
+          return `
+            <div class="place-card">
+              <div class="place-top">
+                <div class="place-name">${p.name} ${emgBadge}</div>
+                <div class="place-dist">${p.distance_km} km</div>
+              </div>
+              <div class="place-addr">${p.type} • ${p.address}</div>
+              <div class="place-actions">
+                <a href="${p.maps_url}" target="_blank">🗺️ Directions</a>
+                ${phoneBtn}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        summary.textContent = 'Could not reach map server. Please try again in a few seconds.';
+      }
+    }
+
+    // ==========================================
+    // 5. EMERGENCY CONTACT & PRIVACY ACTIONS
+    // ==========================================
+    async function loadEmergencyConfig() {
+      try {
+        const res = await fetch('/api/emergency-contact');
+        const data = await res.json();
+        if (!data.ok) return;
+        const c = data.config;
+        document.getElementById('cfgPatient').value = c.patient_name || '';
+        document.getElementById('cfgEmail').value = c.email || '';
+        document.getElementById('cfgPhone').value = c.phone || '';
+
+        const tbody = document.getElementById('alertHistoryBody');
+        if (!c.alert_history || !c.alert_history.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted); text-align:center;">No emergency alerts triggered yet.</td></tr>';
+        } else {
+          tbody.innerHTML = c.alert_history.map(a => `
+            <tr>
+              <td>${a.time}</td>
+              <td>${a.reason}</td>
+              <td>HR: ${a.hr} | SpO2: ${a.spo2}%</td>
+              <td>${a.email_status}</td>
+              <td>${a.sms_status}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (e) {}
+    }
+
+    async function saveEmergencyConfig() {
+      const res = await fetch('/api/emergency-contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patient_name: document.getElementById('cfgPatient').value.trim(),
+          email: document.getElementById('cfgEmail').value.trim(),
+          phone: document.getElementById('cfgPhone').value.trim(),
+          alerts_enabled: true
+        })
+      });
+      const data = await res.json();
+      document.getElementById('cfgStatus').textContent = data.ok ? '✅ Emergency contact saved successfully!' : '❌ Failed to save.';
+    }
+
+    async function sendTestAlert() {
+      document.getElementById('cfgStatus').textContent = '⏳ Dispatching test alert...';
+      const res = await fetch('/api/test-alert', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('cfgStatus').textContent = data.ok ? '✅ Test alert triggered! Check log below.' : '❌ Failed.';
+      setTimeout(loadEmergencyConfig, 1500);
+    }
+
+    async function purgeSessionData() {
+      const res = await fetch('/api/purge-data', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        hrLabels.length = 0;
+        hrPoints.length = 0;
+        hrChart.update();
+        document.getElementById('purgeStatus').textContent = '✅ All live RAM vitals purged (0 Bytes retained).';
+      }
+    }
+  </script>
 </body>
 </html>
