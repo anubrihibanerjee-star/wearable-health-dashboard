@@ -3,451 +3,163 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VitalSync Cloud — Clinical Sign In</title>
-  <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#0b1120" />
+  <title>VitalSync Cloud — Sign In</title>
   <style>
-    :root {
-      --bg: #0b1120;
-      --card: rgba(15, 23, 42, 0.85);
-      --border: rgba(148, 163, 184, 0.16);
-      --primary: #38bdf8;
-      --accent: #10b981;
-      --danger: #f43f5e;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body {
       min-height: 100vh;
-      background:
-        radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.14), transparent 40%),
-        radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.12), transparent 42%),
-        var(--bg);
-      color: var(--text);
+      background: radial-gradient(circle at top, #102344, #070d19 70%);
+      color: #f8fafc;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
     }
-
-    .auth-shell {
+    .box {
       width: 100%;
-      max-width: 960px;
-      display: grid;
-      grid-template-columns: 1.05fr 1fr;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      overflow: hidden;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(18px);
+      max-width: 420px;
+      background: #111c33;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
     }
-
-    /* Left Clinical Info Panel */
-    .brand-panel {
-      padding: 44px 38px;
-      background: linear-gradient(160deg, rgba(15, 23, 42, 0.95), rgba(14, 116, 144, 0.22));
-      border-right: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 28px;
-    }
-
-    .logo-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .logo-badge {
-      width: 44px;
-      height: 44px;
-      border-radius: 13px;
-      background: linear-gradient(135deg, #0ea5e9, #10b981);
-      display: grid;
-      place-items: center;
-      font-size: 22px;
-      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.35);
-    }
-
-    .logo-text h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.3px; }
-    .logo-text span { font-size: 0.78rem; color: var(--primary); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
-
-    .hero-copy h2 {
-      font-size: 1.75rem;
-      line-height: 1.28;
-      margin-bottom: 12px;
-    }
-
-    .hero-copy p {
-      color: var(--muted);
-      font-size: 0.94rem;
-      line-height: 1.6;
-    }
-
-    .feature-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      margin-top: 22px;
-    }
-
-    .feature-item {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 0.88rem;
-      color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.55);
-      border: 1px solid var(--border);
-      padding: 10px 14px;
-      border-radius: 12px;
-    }
-
-    .feature-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 10px var(--accent);
-      flex-shrink: 0;
-    }
-
-    .privacy-box {
-      padding: 14px 16px;
-      border-radius: 14px;
-      background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      font-size: 0.82rem;
-      color: #a7f3d0;
-      line-height: 1.5;
-    }
-
-    .privacy-box strong { color: #34d399; display: block; margin-bottom: 4px; }
-
-    /* Right Form Panel */
-    .form-panel {
-      padding: 44px 38px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-
-    .tab-switch {
+    .brand { text-align: center; margin-bottom: 20px; }
+    .brand h1 { font-size: 1.45rem; font-weight: 800; }
+    .brand p { font-size: 0.82rem; color: #94a3b8; margin-top: 4px; }
+    .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      background: rgba(2, 6, 23, 0.7);
+      gap: 6px;
+      background: #070d19;
       padding: 5px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      margin-bottom: 26px;
-    }
-
-    .tab-btn {
-      padding: 11px;
-      border: none;
-      border-radius: 10px;
-      background: transparent;
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.92rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .tab-btn.active {
-      background: linear-gradient(135deg, #0284c7, #0ea5e9);
-      color: #fff;
-      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.3);
-    }
-
-    .form-title { font-size: 1.3rem; font-weight: 700; margin-bottom: 6px; }
-    .form-sub { font-size: 0.86rem; color: var(--muted); margin-bottom: 22px; }
-
-    .field { margin-bottom: 16px; }
-    .field label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: #cbd5e1;
-      margin-bottom: 7px;
-    }
-
-    .field input, .field select {
-      width: 100%;
-      padding: 12px 14px;
       border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(2, 6, 23, 0.65);
-      color: var(--text);
-      font-size: 0.94rem;
-      outline: none;
-      transition: border-color 0.2s;
+      margin-bottom: 18px;
     }
-
-    .field input:focus, .field select:focus {
-      border-color: var(--primary);
+    .tab-btn {
+      padding: 10px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 700;
+      cursor: pointer;
     }
-
+    .tab-btn.active { background: linear-gradient(135deg, #0284c7, #10b981); color: #fff; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
+    .field input {
+      width: 100%;
+      padding: 12px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: #070d19;
+      color: #fff;
+      font-size: 0.92rem;
+    }
+    .pw-wrap { position: relative; display: flex; align-items: center; }
+    .pw-wrap input { padding-right: 68px; }
+    .toggle-pw {
+      position: absolute;
+      right: 8px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .submit-btn {
       width: 100%;
       padding: 13px;
-      margin-top: 8px;
       border: none;
       border-radius: 12px;
       background: linear-gradient(135deg, #0ea5e9, #10b981);
       color: #fff;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 0.15s, opacity 0.2s;
+      margin-top: 6px;
     }
-
-    .submit-btn:hover { opacity: 0.95; transform: translateY(-1px); }
-    .submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    .msg-box {
-      display: none;
-      padding: 11px 14px;
-      border-radius: 11px;
-      font-size: 0.85rem;
-      margin-bottom: 16px;
-      line-height: 1.4;
-    }
-
-    .msg-box.error {
-      display: block;
-      background: rgba(244, 63, 94, 0.14);
+    .err {
+      background: rgba(244, 63, 94, 0.16);
       border: 1px solid rgba(244, 63, 94, 0.45);
       color: #fda4af;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
     }
-
-    .msg-box.success {
-      display: block;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #6ee7b7;
-    }
-
-    .hidden { display: none; }
-
-    .sensor-link-bar {
-      margin-top: 22px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
-      text-align: center;
-      font-size: 0.84rem;
-      color: var(--muted);
-    }
-
-    .sensor-link-bar a {
-      color: var(--primary);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .sensor-link-bar a:hover { text-decoration: underline; }
-
-    @media (max-width: 800px) {
-      .auth-shell { grid-template-columns: 1fr; }
-      .brand-panel { display: none; }
-      .form-panel { padding: 32px 24px; }
-    }
+    .reg-only { display: none; }
+    body.reg-mode .reg-only { display: block; }
   </style>
 </head>
 <body>
-  <div class="auth-shell">
-    <!-- Left Clinical Overview -->
-    <div class="brand-panel">
-      <div>
-        <div class="logo-row">
-          <div class="logo-badge">🫀</div>
-          <div class="logo-text">
-            <h1>VitalSync Cloud</h1>
-            <span>Remote Clinical Telemetry</span>
-          </div>
-        </div>
-
-        <div class="hero-copy" style="margin-top: 28px;">
-          <h2>Real-Time Wearable Health Monitoring Console</h2>
-          <p>Securely monitor live Heart Rate, SpO2, Activity, and Multi-Hardware BLE vitals from anywhere in the world—directly in Chrome.</p>
-        </div>
-
-        <div class="feature-list">
-          <div class="feature-item">
-            <span class="feature-dot"></span>
-            <span>Live Smart Risk Warnings & Auto Email/SMS Alerts</span>
-          </div>
-          <div class="feature-item">
-            <span class="feature-dot"></span>
-            <span>Emergency Nearby Doctors & Hospitals Radar</span>
-          </div>
-          <div class="feature-item">
-            <span class="feature-dot"></span>
-            <span>Universal Watch + Phone Hybrid Fail-Safe Mode</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="privacy-box">
-        <strong>🛡️ Zero-Retention Privacy Guarantee</strong>
-        Patient vitals stream exclusively through encrypted HTTPS/WSS RAM channels (0 Bytes saved on disk). Only your encrypted login credentials are stored for portal access.
-      </div>
+  <div class="box">
+    <div class="brand">
+      <h1>🫀 VitalSync Cloud</h1>
+      <p>Real-Time Wearable Health & Clinical Telemetry</p>
     </div>
 
-    <!-- Right Sign In / Register Form -->
-    <div class="form-panel">
-      <div class="tab-switch">
-        <button class="tab-btn active" id="tabLogin" onclick="switchMode('login')">Sign In</button>
-        <button class="tab-btn" id="tabRegister" onclick="switchMode('register')">Create Account</button>
-      </div>
+    {% if error %}
+      <div class="err">{{ error }}</div>
+    {% endif %}
 
-      <div id="msgBox" class="msg-box"></div>
-
-      <!-- SIGN IN FORM -->
-      <form id="loginForm" onsubmit="handleLogin(event)">
-        <div class="form-title">Welcome Back</div>
-        <div class="form-sub">Sign in with your registered email & password to open the live dashboard.</div>
-
-        <div class="field">
-          <label for="loginEmail">Email Address</label>
-          <input type="email" id="loginEmail" placeholder="doctor@gmail.com" required />
-        </div>
-
-        <div class="field">
-          <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" placeholder="Enter your password" required />
-        </div>
-
-        <button type="submit" class="submit-btn" id="loginBtn">Sign In to Console →</button>
-      </form>
-
-      <!-- REGISTER FORM -->
-      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
-        <div class="form-title">Register New Account</div>
-        <div class="form-sub">Create a Doctor, Caregiver, or Personal Monitor account in seconds.</div>
-
-        <div class="field">
-          <label for="regName">Full Name</label>
-          <input type="text" id="regName" placeholder="Dr. Anubrihi Banerjee" required />
-        </div>
-
-        <div class="field">
-          <label for="regRole">Account Role / Specialty</label>
-          <select id="regRole">
-            <option value="Doctor / General Physician">Doctor / General Physician</option>
-            <option value="Cardiologist / Specialist">Cardiologist / Specialist</option>
-            <option value="Family Member / Caregiver">Family Member / Caregiver</option>
-            <option value="Personal Health User">Personal Health User</option>
-          </select>
-        </div>
-
-        <div class="field">
-          <label for="regEmail">Email Address (Gmail / Any Email)</label>
-          <input type="email" id="regEmail" placeholder="yourname@gmail.com" required />
-        </div>
-
-        <div class="field">
-          <label for="regPassword">Password (min 4 characters)</label>
-          <input type="password" id="regPassword" placeholder="Create a secure password" minlength="4" required />
-        </div>
-
-        <button type="submit" class="submit-btn" id="regBtn">Create Account & Open Dashboard →</button>
-      </form>
-
-      <div class="sensor-link-bar">
-        Connecting a smartwatch or phone sensor? <a href="/sensor">Open Mobile Hardware Hub ↗</a>
-      </div>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabLogin" onclick="setAuthMode('login')">Sign In</button>
+      <button type="button" class="tab-btn" id="tabReg" onclick="setAuthMode('register')">Create Account</button>
     </div>
+
+    <form method="POST" action="/login">
+      <input type="hidden" name="mode" id="authMode" value="login" />
+
+      <div class="field reg-only">
+        <label>Full Name</label>
+        <input type="text" name="full_name" placeholder="Anubrihi Banerjee" />
+      </div>
+
+      <div class="field reg-only">
+        <label>Role / Specialty</label>
+        <input type="text" name="specialty" placeholder="Personal Health & Telemetry" />
+      </div>
+
+      <div class="field">
+        <label>Email Address</label>
+        <input type="email" name="email" required placeholder="you@example.com" />
+      </div>
+
+      <div class="field">
+        <label>Password</label>
+        <div class="pw-wrap">
+          <input type="password" name="password" id="pwInput" required placeholder="Enter password" />
+          <button type="button" class="toggle-pw" id="togglePwBtn" onclick="togglePassword()">👁 Show</button>
+        </div>
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn">Sign In to VitalSync</button>
+    </form>
   </div>
 
   <script>
-    function showMsg(text, type) {
-      const box = document.getElementById('msgBox');
-      box.textContent = text;
-      box.className = 'msg-box ' + type;
+    function setAuthMode(mode) {
+      document.getElementById('authMode').value = mode;
+      document.body.classList.toggle('reg-mode', mode === 'register');
+      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('tabReg').classList.toggle('active', mode === 'register');
+      document.getElementById('submitBtn').textContent = mode === 'register' ? 'Create Account & Continue' : 'Sign In to VitalSync';
     }
 
-    function clearMsg() {
-      const box = document.getElementById('msgBox');
-      box.className = 'msg-box';
-      box.textContent = '';
-    }
-
-    function switchMode(mode) {
-      clearMsg();
-      const isLogin = mode === 'login';
-      document.getElementById('tabLogin').classList.toggle('active', isLogin);
-      document.getElementById('tabRegister').classList.toggle('active', !isLogin);
-      document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
-      document.getElementById('registerForm').classList.toggle('hidden', isLogin);
-    }
-
-    async function handleLogin(e) {
-      e.preventDefault();
-      clearMsg();
-      const btn = document.getElementById('loginBtn');
-      btn.disabled = true;
-      btn.textContent = 'Signing in...';
-
-      try {
-        const res = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: document.getElementById('loginEmail').value.trim(),
-            password: document.getElementById('loginPassword').value
-          })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          showMsg('Login successful! Opening console...', 'success');
-          window.location.href = data.redirect || '/';
-        } else {
-          showMsg(data.error || 'Invalid credentials.', 'error');
-        }
-      } catch (err) {
-        showMsg('Network error. Please try again.', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Sign In to Console →';
-      }
-    }
-
-    async function handleRegister(e) {
-      e.preventDefault();
-      clearMsg();
-      const btn = document.getElementById('regBtn');
-      btn.disabled = true;
-      btn.textContent = 'Creating account...';
-
-      try {
-        const res = await fetch('/api/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            full_name: document.getElementById('regName').value.trim(),
-            specialty: document.getElementById('regRole').value,
-            email: document.getElementById('regEmail').value.trim(),
-            password: document.getElementById('regPassword').value
-          })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          showMsg('Account created! Redirecting to dashboard...', 'success');
-          window.location.href = data.redirect || '/';
-        } else {
-          showMsg(data.error || 'Registration failed.', 'error');
-        }
-      } catch (err) {
-        showMsg('Network error. Please try again.', 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Create Account & Open Dashboard →';
+    function togglePassword() {
+      const inp = document.getElementById('pwInput');
+      const btn = document.getElementById('togglePwBtn');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = '🙈 Hide';
+      } else {
+        inp.type = 'password';
+        btn.textContent = '👁 Show';
       }
     }
   </script>
