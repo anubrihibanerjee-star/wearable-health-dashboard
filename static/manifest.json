@@ -1,0 +1,15 @@
+{
+  "name": "VitalSync Cloud Health Monitor",
+  "short_name": "VitalSync",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070d19",
+  "theme_color": "#0b1120",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2966/2966327.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
