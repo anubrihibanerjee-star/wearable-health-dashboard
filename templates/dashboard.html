@@ -231,7 +231,6 @@
     .hw-item span { font-size: 0.76rem; color: var(--muted); }
     .hw-val { font-weight: 700; color: var(--primary); font-size: 0.92rem; }
 
-    /* Nearby Doctors & In-App Route Bar */
     .doc-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
     .doc-controls select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: #fff; font-size: 0.86rem; }
 
@@ -311,7 +310,7 @@
       <nav class="nav-list">
         <button class="nav-btn active" onclick="showTab('monitor', this)">📊 Live Monitor</button>
         <button class="nav-btn" onclick="showTab('doctors', this)">🏥 Nearby Doctors</button>
-        <button class="nav-btn" onclick="showTab('alerts', this)">🚨 Alert Settings</button>
+        <button class="nav-btn" onclick="showTab('alerts', this)">🚨 Email Alerts</button>
         <button class="nav-btn" onclick="showTab('privacy', this)">🛡️ Privacy Shield</button>
         <a class="nav-btn" href="/sensor" target="_blank" style="text-decoration:none;">📱 Open Hardware Hub ↗</a>
       </nav>
@@ -450,7 +449,6 @@
           </div>
         </div>
 
-        <!-- In-App Live Route Summary Bar -->
         <div id="routeInfoBar" class="route-bar">
           <span id="routeInfoText">Calculating route...</span>
           <button class="btn-action btn-danger" style="padding:5px 11px; font-size:0.78rem;" onclick="clearInAppRoute()">✖ Clear Route</button>
@@ -467,49 +465,45 @@
       </div>
     </section>
 
-    <!-- TAB 3: EMERGENCY EMAIL / SMS ALERTS -->
+    <!-- TAB 3: AUTOMATED EMERGENCY EMAIL ALERTS (CLEAN EMAIL-ONLY) -->
     <section id="tab-alerts" class="tab-section">
       <div class="card" style="margin-bottom:16px;">
-        <h3 style="font-size:1.08rem;">🚨 Automated Emergency Email & SMS Alert Settings</h3>
+        <h3 style="font-size:1.08rem;">🚨 Automated Emergency Email Alert Settings</h3>
         <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">
-          If Heart Rate drops below 50 BPM, exceeds 120 BPM, or SpO2 falls below 92% for 3 consecutive readings, an automatic alert is sent with a 5-minute anti-spam cooldown.
+          If Heart Rate drops below 50 BPM, exceeds 120 BPM, or SpO2 falls below 92%, an instant emergency email alert is dispatched automatically (10-second fast demo cooldown).
         </p>
 
         <div class="form-grid">
           <div class="field">
             <label>Patient Name</label>
-            <input type="text" id="cfgPatient" placeholder="e.g., Grandfather / Patient #01" />
+            <input type="text" id="cfgPatient" placeholder="e.g., Patient #01" />
           </div>
           <div class="field">
             <label>Emergency Contact Email</label>
             <input type="email" id="cfgEmail" placeholder="family@gmail.com" />
           </div>
-          <div class="field">
-            <label>Emergency Mobile Number (with +91)</label>
-            <input type="tel" id="cfgPhone" placeholder="+919876543210" />
-          </div>
-          <div class="field" style="display:flex; align-items:flex-end; gap:10px;">
-            <button class="btn-action btn-green" onclick="saveEmergencyConfig()">💾 Save Contact</button>
-            <button class="btn-action btn-danger" onclick="sendTestAlert()">🔔 Send Test Alert</button>
-          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+          <button class="btn-action btn-green" onclick="saveEmergencyConfig()">💾 Save Contact</button>
+          <button class="btn-action btn-danger" onclick="sendTestAlert()">🔔 Send Test Email Alert</button>
         </div>
         <p id="cfgStatus" style="font-size:0.82rem; color:var(--green); margin-top:10px;"></p>
       </div>
 
       <div class="card">
-        <h3 style="font-size:1.02rem;">📜 Recent Dispatched Alerts Log</h3>
+        <h3 style="font-size:1.02rem;">📜 Recent Dispatched Email Alerts Log</h3>
         <table>
           <thead>
             <tr>
               <th>Time</th>
               <th>Trigger Reason</th>
               <th>Vitals</th>
-              <th>Email Status</th>
-              <th>SMS Status</th>
+              <th>Email Delivery Status</th>
             </tr>
           </thead>
           <tbody id="alertHistoryBody">
-            <tr><td colspan="5" style="color:var(--muted); text-align:center;">No emergency alerts triggered yet.</td></tr>
+            <tr><td colspan="4" style="color:var(--muted); text-align:center;">No emergency alerts triggered yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -550,7 +544,7 @@
     const tabTitles = {
       monitor: 'Live Patient Telemetry',
       doctors: 'Emergency Nearby Doctors & Hospitals',
-      alerts: 'Automated Email & SMS Alert Settings',
+      alerts: 'Automated Emergency Email Alerts',
       privacy: 'Zero-Retention Privacy Shield'
     };
 
@@ -698,9 +692,7 @@
 
     socket.on('emergency_alert_triggered', () => { loadEmergencyConfig(); });
 
-    // ==========================================
     // NEARBY DOCTORS + IN-APP LIVE ROUTING
-    // ==========================================
     let map = null;
     let markersLayer = null;
     let routeLayer = null;
@@ -781,7 +773,7 @@
         }
 
         listEl.innerHTML = scannedPlaces.map((p, idx) => {
-          const marker = L.marker([p.lat, p.lng])
+          L.marker([p.lat, p.lng])
             .bindPopup(`<b>${p.name}</b><br>${p.type} (${p.distance_km} km)<br><button onclick="showInAppRoute(${idx})" style="margin-top:6px;padding:4px 8px;background:#0ea5e9;color:#fff;border:none;border-radius:6px;cursor:pointer;">Show Route Here</button>`)
             .addTo(markersLayer);
 
@@ -841,7 +833,6 @@
         }
       } catch (e) {}
 
-      // Fallback direct line if OSRM server is slow
       const directLine = L.polyline(
         [[userCurrentLat, userCurrentLng], [place.lat, place.lng]],
         { color: '#38bdf8', weight: 4, dashArray: '8, 8' }
@@ -850,7 +841,7 @@
       infoText.innerHTML = `📍 <strong>${place.name}</strong> • Direct Distance: <strong>${place.distance_km} km</strong>`;
     }
 
-    // EMERGENCY CONTACT & PRIVACY ACTIONS
+    // EMERGENCY EMAIL CONTACT & PRIVACY ACTIONS
     async function loadEmergencyConfig() {
       try {
         const res = await fetch('/api/emergency-contact');
@@ -859,11 +850,10 @@
         const c = data.config;
         document.getElementById('cfgPatient').value = c.patient_name || '';
         document.getElementById('cfgEmail').value = c.email || '';
-        document.getElementById('cfgPhone').value = c.phone || '';
 
         const tbody = document.getElementById('alertHistoryBody');
         if (!c.alert_history || !c.alert_history.length) {
-          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted); text-align:center;">No emergency alerts triggered yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted); text-align:center;">No emergency alerts triggered yet.</td></tr>';
         } else {
           tbody.innerHTML = c.alert_history.map(a => `
             <tr>
@@ -871,7 +861,6 @@
               <td>${a.reason}</td>
               <td>HR: ${a.hr} | SpO2: ${a.spo2}%</td>
               <td>${a.email_status}</td>
-              <td>${a.sms_status}</td>
             </tr>
           `).join('');
         }
@@ -885,19 +874,19 @@
         body: JSON.stringify({
           patient_name: document.getElementById('cfgPatient').value.trim(),
           email: document.getElementById('cfgEmail').value.trim(),
-          phone: document.getElementById('cfgPhone').value.trim(),
+          phone: '',
           alerts_enabled: true
         })
       });
       const data = await res.json();
-      document.getElementById('cfgStatus').textContent = data.ok ? '✅ Emergency contact saved successfully!' : '❌ Failed to save.';
+      document.getElementById('cfgStatus').textContent = data.ok ? '✅ Emergency email contact saved!' : '❌ Failed to save.';
     }
 
     async function sendTestAlert() {
-      document.getElementById('cfgStatus').textContent = '⏳ Dispatching test alert...';
+      document.getElementById('cfgStatus').textContent = '⏳ Dispatching test email alert...';
       const res = await fetch('/api/test-alert', { method: 'POST' });
       const data = await res.json();
-      document.getElementById('cfgStatus').textContent = data.ok ? '✅ Test alert triggered! Check log below.' : '❌ Failed.';
+      document.getElementById('cfgStatus').textContent = data.ok ? '✅ Test email triggered! Check log below.' : '❌ Failed.';
       setTimeout(loadEmergencyConfig, 1500);
     }
 
