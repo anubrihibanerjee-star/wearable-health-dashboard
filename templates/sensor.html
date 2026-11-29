@@ -34,23 +34,56 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
-    .header h1 { font-size: 1.2rem; font-weight: 800; }
-    .header small { font-size: 0.74rem; color: var(--primary); display: block; }
+    .header h1 { font-size: 1.15rem; font-weight: 800; }
+    .header small { font-size: 0.72rem; color: var(--primary); display: block; }
+
+    .user-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 14px;
+      font-size: 0.76rem;
+    }
+
+    .user-strip a {
+      color: #fda4af;
+      text-decoration: none;
+      font-weight: 700;
+    }
 
     .status-pill {
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 999px;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 700;
       background: rgba(16, 185, 129, 0.14);
       border: 1px solid rgba(16, 185, 129, 0.4);
       color: #6ee7b7;
+      white-space: nowrap;
     }
 
-    /* Mode Switcher */
+    .install-banner {
+      display: none;
+      width: 100%;
+      padding: 11px;
+      margin-bottom: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .mode-switch {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -59,7 +92,7 @@
       padding: 5px;
       border-radius: 14px;
       border: 1px solid var(--border);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .mode-btn {
@@ -69,7 +102,7 @@
       background: transparent;
       color: var(--muted);
       font-weight: 700;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       cursor: pointer;
     }
 
@@ -128,13 +161,9 @@
     }
 
     .mini-box span { font-size: 0.7rem; color: var(--muted); display: block; }
-    .mini-box strong { font-size: 1.2rem; font-weight: 800; display: block; margin-top: 3px; }
+    .mini-box strong { font-size: 1.18rem; font-weight: 800; display: block; margin-top: 3px; }
 
-    .hw-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
+    .hw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
     .hw-btn {
       padding: 11px 8px;
@@ -150,7 +179,6 @@
 
     .hw-btn small { display: block; font-size: 0.68rem; color: var(--primary); margin-top: 2px; }
 
-    /* Camera PPG */
     #ppgVideo {
       width: 100%;
       height: 110px;
@@ -173,7 +201,7 @@
       font-family: monospace;
       font-size: 0.72rem;
       color: #94a3b8;
-      max-height: 110px;
+      max-height: 120px;
       overflow-y: auto;
       line-height: 1.5;
     }
@@ -186,10 +214,19 @@
   <div class="header">
     <div>
       <h1>📱 VitalSync Hardware Hub</h1>
-      <small>Zero-Retention Encrypted Bridge</small>
+      <small>Private Encrypted Bridge</small>
     </div>
     <span class="status-pill" id="cloudPill">☁️ Connecting...</span>
   </div>
+
+  <!-- Logged-in Private Space Strip -->
+  <div class="user-strip">
+    <span>🔒 Synced to: <strong>{{ doctor.email }}</strong></span>
+    <a href="/logout">Sign Out</a>
+  </div>
+
+  <!-- Phone PWA Install Button -->
+  <button id="phoneInstallBtn" class="install-banner">⬇ Install VitalSync App on This Phone</button>
 
   <!-- Live Vitals Preview -->
   <div class="mini-grid">
@@ -214,10 +251,10 @@
       <span id="watchState" style="color:var(--amber);">Disconnected</span>
     </div>
     <p style="font-size:0.78rem; color:var(--muted); line-height:1.45;">
-      Connect any nearby BLE Smartwatch (Fire-Boltt, boAt, Noise, Fastrack, etc.). Auto-discovers Heart Rate, SpO2, Steps, Battery & Charging status.
+      Tip: Close your watch's companion app (e.g., Da Fit / VeryFit) first so Chrome can pair directly. Earbuds can stay connected.
     </p>
     <button class="btn btn-primary" onclick="connectUniversalWatch()">🔍 Scan & Connect Any Watch</button>
-    <button class="btn btn-danger hidden" id="disconnectWatchBtn" onclick="disconnectWatch()">✖ Disconnect Watch</button>
+    <button class="btn btn-danger hidden" id="disconnectWatchBtn" onclick="disconnectWatch()">✖ Disconnect & Wipe Laptop View</button>
   </div>
 
   <!-- PHONE HYBRID PANEL -->
@@ -227,7 +264,7 @@
       <span style="color:var(--green);">Watch Backup</span>
     </div>
     <p style="font-size:0.78rem; color:var(--muted); line-height:1.45;">
-      Place your fingertip gently over the rear camera & flashlight to measure real Heart Rate (Camera PPG), and walk with phone to track Steps.
+      Place your fingertip over the rear camera & flash for Heart Rate (Camera PPG), and walk with phone to track Steps.
     </p>
     <video id="ppgVideo" playsinline muted></video>
     <canvas id="ppgCanvas" width="64" height="64" class="hidden"></canvas>
@@ -253,7 +290,7 @@
   <div class="card">
     <div class="card-title">
       <span>🎛️ Clinical Alert Demo Simulator</span>
-      <span style="color:var(--muted);">For Testing Alerts</span>
+      <span style="color:var(--muted);">Private to Your Account</span>
     </div>
     <div class="slider-row">
       <label><span>Heart Rate (BPM)</span><strong id="simHrLbl">78 BPM</strong></label>
@@ -268,7 +305,7 @@
   <!-- SYSTEM LOG -->
   <div class="card">
     <div class="card-title"><span>🖥️ Live Telemetry Log</span><span id="wakeStatus" style="color:var(--muted);">WakeLock: Off</span></div>
-    <div class="log-box" id="logBox">Ready. Tap "Scan & Connect Any Watch" or switch to Phone Hybrid Mode.</div>
+    <div class="log-box" id="logBox">Private session ready. Your data will only appear on your own logged-in laptop.</div>
   </div>
 
   <script>
@@ -278,6 +315,7 @@
     let lastBattery = null;
     let batteryTimer = null;
     let wakeLock = null;
+    let manualDisconnect = false;
 
     const state = {
       heart_rate: 0,
@@ -297,22 +335,62 @@
       device_name: 'Not Connected'
     };
 
+    function resetLocalState() {
+      state.heart_rate = 0;
+      state.spo2 = 0;
+      state.steps = 0;
+      state.calories = 0;
+      state.distance = 0.0;
+      state.battery = null;
+      state.charging = false;
+      state.source = 'Standby';
+      state.device_name = 'Not Connected';
+      lastBattery = null;
+      document.getElementById('mHr').textContent = '--';
+      document.getElementById('mSpo2').textContent = '--%';
+      document.getElementById('mBat').textContent = '--%';
+      document.getElementById('mSteps').textContent = '0';
+      document.getElementById('mCal').textContent = '0';
+      document.getElementById('mDist').textContent = '0.00';
+    }
+
     function log(msg) {
       const box = document.getElementById('logBox');
       const t = new Date().toLocaleTimeString();
       box.innerHTML = `[${t}] ${msg}<br>` + box.innerHTML;
     }
 
-    // Socket status
-    socket.on('connect', () => {
-      document.getElementById('cloudPill').textContent = '☁️ Cloud Live';
-      log('Connected to Render Cloud WebSocket.');
+    // Phone PWA Install Prompt
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('phoneInstallBtn').style.display = 'block';
     });
+
+    document.getElementById('phoneInstallBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('phoneInstallBtn').style.display = 'none';
+    });
+
+    // Socket status & Instant Wipe when Chrome tab closes
+    socket.on('connect', () => {
+      document.getElementById('cloudPill').textContent = '☁️ Private Live';
+      socket.emit('register_sensor_client');
+      log('Connected to your private cloud room.');
+    });
+
     socket.on('disconnect', () => {
       document.getElementById('cloudPill').textContent = '⚠️ Reconnecting...';
     });
 
-    // Screen Wake Lock (keeps screen on while streaming)
+    window.addEventListener('beforeunload', () => {
+      socket.emit('sensor_disconnected');
+    });
+
     async function requestWakeLock() {
       try {
         if ('wakeLock' in navigator) {
@@ -325,8 +403,8 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         requestWakeLock();
-        if (bleDevice && !bleDevice.gatt.connected) {
-          log('App resumed — attempting Auto-Reconnect to watch...');
+        if (bleDevice && !bleDevice.gatt.connected && !manualDisconnect) {
+          log('App resumed — attempting Auto-Reconnect...');
           connectGattServices(bleDevice);
         }
       }
@@ -357,35 +435,39 @@
     }
 
     // ==========================================
-    // 1. UNIVERSAL SMARTWATCH BLE SCANNER + CHARGING
+    // 1. ENHANCED UNIVERSAL WATCH SCANNER
     // ==========================================
     async function connectUniversalWatch() {
       if (!navigator.bluetooth) {
         alert('Web Bluetooth requires Chrome on Android or Desktop.');
         return;
       }
+      manualDisconnect = false;
       requestWakeLock();
       try {
         log('Scanning all nearby BLE smartwatches...');
         bleDevice = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices: [
-            0x180D, // Heart Rate
-            0x180F, // Battery
-            0x1822, // Pulse Oximeter
-            0xFEEA, // Fire-Boltt / Da Fit Custom
-            0xFEE7, // Custom Health
+            0x180D, 0x180F, 0x1822, 0x1810, 0x1809,
+            0xFEEA, 0xFEE7, 0xFEE0, 0xFF00, 0xFFF0,
+            '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
             '0000feea-0000-1000-8000-00805f9b34fb',
             '0000fee7-0000-1000-8000-00805f9b34fb'
           ]
         });
 
         bleDevice.addEventListener('gattserverdisconnected', () => {
-          document.getElementById('watchState').textContent = 'Reconnecting...';
-          log('Watch disconnected! Trying Auto-Reconnect in 3s...');
+          if (batteryTimer) clearInterval(batteryTimer);
+          if (manualDisconnect) return;
+          document.getElementById('watchState').textContent = 'Disconnected';
+          document.getElementById('watchState').style.color = '#f43f5e';
+          resetLocalState();
+          socket.emit('sensor_disconnected');
+          log('Watch disconnected — laptop cleared. Retrying in 4s...');
           setTimeout(() => {
-            if (bleDevice && !bleDevice.gatt.connected) connectGattServices(bleDevice);
-          }, 3000);
+            if (bleDevice && !bleDevice.gatt.connected && !manualDisconnect) connectGattServices(bleDevice);
+          }, 4000);
         });
 
         await connectGattServices(bleDevice);
@@ -397,6 +479,7 @@
     async function connectGattServices(device) {
       try {
         const server = await device.gatt.connect();
+        resetLocalState();
         state.device_name = device.name || 'BLE Smartwatch';
         state.source = 'Smartwatch (BLE)';
         document.getElementById('watchState').textContent = 'Connected: ' + state.device_name;
@@ -413,39 +496,38 @@
             const v = e.target.value;
             const flags = v.getUint8(0);
             const hr = (flags & 1) ? v.getUint16(1, true) : v.getUint8(1);
-            if (hr > 30 && hr < 220) {
+            if (hr >= 35 && hr <= 220) {
               state.heart_rate = hr;
               syncUIAndCloud();
             }
           });
-          log('Subscribed to Standard Heart Rate (0x180D).');
+          log('Subscribed to Standard HR (0x180D).');
         } catch (e) {}
 
         // B. Standard Battery (0x180F) + 3-Tier Charging Detection
         try {
           const batSvc = await server.getPrimaryService(0x180F);
           const batChar = await batSvc.getCharacteristic(0x2A19);
-
           const readBat = async () => {
             try {
               const val = (await batChar.readValue()).getUint8(0);
-              if (lastBattery !== null && val > lastBattery) {
-                state.charging = true;
-                log(`⚡ Charging detected (Battery rose ${lastBattery}% → ${val}%)`);
-              } else if (lastBattery !== null && val < lastBattery) {
-                state.charging = false;
+              if (val >= 0 && val <= 100) {
+                if (lastBattery !== null && val > lastBattery) {
+                  state.charging = true;
+                  log(`⚡ Charging detected (${lastBattery}% → ${val}%)`);
+                } else if (lastBattery !== null && val < lastBattery) {
+                  state.charging = false;
+                }
+                lastBattery = val;
+                state.battery = val;
+                syncUIAndCloud();
               }
-              lastBattery = val;
-              state.battery = val;
-              syncUIAndCloud();
             } catch (err) {}
           };
-
           await readBat();
           if (batteryTimer) clearInterval(batteryTimer);
           batteryTimer = setInterval(readBat, 20000);
 
-          // Try Standard BLE Battery Power State (0x2A1A)
           try {
             const pwrChar = await batSvc.getCharacteristic(0x2A1A);
             const pwrVal = (await pwrChar.readValue()).getUint8(0);
@@ -454,8 +536,9 @@
           } catch (e) {}
         } catch (e) {}
 
-        // C. Custom Watch Channels (0xFEEA / 0xFEE7 for Fire-Boltt / Da Fit)
-        for (const svcUuid of [0xFEEA, 0xFEE7]) {
+        // C. Auto-Discover ALL Other Notify Services (for Fire-Boltt, boAt, Noise, Fastrack, etc.)
+        const customUuids = [0xFEEA, 0xFEE7, 0xFEE0, 0xFF00, 0xFFF0, '6e400001-b5a3-f393-e0a9-e50e24dcca9e'];
+        for (const svcUuid of customUuids) {
           try {
             const cSvc = await server.getPrimaryService(svcUuid);
             const chars = await cSvc.getCharacteristics();
@@ -463,12 +546,11 @@
               if (ch.properties.notify) {
                 await ch.startNotifications();
                 ch.addEventListener('characteristicvaluechanged', (e) => {
-                  const arr = new Uint8Array(e.target.value.buffer);
-                  decodeCustomPacket(arr);
+                  decodeCustomPacket(new Uint8Array(e.target.value.buffer));
                 });
               }
             }
-            log(`Subscribed to Custom Service 0x${svcUuid.toString(16).toUpperCase()}.`);
+            log(`Subscribed to Custom Service (${svcUuid}).`);
           } catch (e) {}
         }
 
@@ -479,9 +561,9 @@
     }
 
     function decodeCustomPacket(bytes) {
-      if (!bytes || bytes.length < 3) return;
-      // Generic Fire-Boltt / Da Fit style heuristic decoding
-      const b0 = bytes[0], b1 = bytes[1], b2 = bytes[2];
+      if (!bytes || bytes.length < 2) return;
+      const b0 = bytes[0], b1 = bytes[1];
+      // Fire-Boltt / Da Fit Steps packet
       if (b0 === 0xFE && bytes.length >= 6) {
         const steps = (bytes[3] << 8) | bytes[4];
         if (steps > 0 && steps < 100000) {
@@ -489,20 +571,32 @@
           state.distance = Number((steps * 0.00075).toFixed(2));
           state.calories = Math.round(steps * 0.04);
           syncUIAndCloud();
+          return;
         }
-      } else if (b1 >= 85 && b1 <= 100 && bytes.length <= 6) {
-        state.spo2 = b1;
-        syncUIAndCloud();
+      }
+      // Generic proprietary HR / SpO2 packets across boAt/Noise/Fire-Boltt
+      if (bytes.length <= 8) {
+        if ((b0 === 0x15 || b0 === 0x51 || b0 === 0x0A) && b1 >= 40 && b1 <= 200) {
+          state.heart_rate = b1;
+          syncUIAndCloud();
+        } else if ((b0 === 0x25 || b0 === 0x52) && b1 >= 80 && b1 <= 100) {
+          state.spo2 = b1;
+          syncUIAndCloud();
+        }
       }
     }
 
     function disconnectWatch() {
+      manualDisconnect = true;
+      if (batteryTimer) clearInterval(batteryTimer);
       if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
       bleDevice = null;
+      resetLocalState();
+      socket.emit('sensor_disconnected');
       document.getElementById('watchState').textContent = 'Disconnected';
       document.getElementById('watchState').style.color = '#f59e0b';
       document.getElementById('disconnectWatchBtn').classList.add('hidden');
-      log('Watch disconnected. You can switch to Phone Hybrid Mode.');
+      log('Watch disconnected & laptop dashboard wiped instantly.');
     }
 
     // ==========================================
@@ -556,7 +650,6 @@
             redSamples.push({ t: Date.now(), v: avgRed });
             if (redSamples.length > 60) redSamples.shift();
             if (redSamples.length >= 30) {
-              // Peak counting for BPM estimation
               let peaks = 0;
               for (let i = 2; i < redSamples.length - 2; i++) {
                 if (redSamples[i].v > redSamples[i - 1].v && redSamples[i].v > redSamples[i + 1].v) peaks++;
@@ -655,9 +748,6 @@
       );
     }
 
-    // ==========================================
-    // 4. MANUAL ALERT SIMULATOR
-    // ==========================================
     function sendSimulated() {
       const hr = parseInt(document.getElementById('simHr').value, 10);
       const spo2 = parseInt(document.getElementById('simSpo2').value, 10);
