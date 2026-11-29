@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>VitalSync — Mobile Hardware Hub</title>
-  <link rel="manifest" href="/manifest.json" />
+  <title>VitalSync — Phone Sensor Hub</title>
+  <link rel="manifest" href="/sensor-manifest.json" />
   <meta name="theme-color" content="#0b1120" />
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <style>
@@ -49,15 +49,11 @@
       border: 1px solid rgba(56, 189, 248, 0.25);
       border-radius: 12px;
       padding: 9px 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       font-size: 0.76rem;
     }
 
-    .user-strip a {
-      color: #fda4af;
-      text-decoration: none;
-      font-weight: 700;
-    }
+    .user-strip a { color: #fda4af; text-decoration: none; font-weight: 700; }
 
     .status-pill {
       padding: 6px 10px;
@@ -71,9 +67,9 @@
     }
 
     .install-banner {
-      display: none;
+      display: block;
       width: 100%;
-      padding: 11px;
+      padding: 12px;
       margin-bottom: 14px;
       border: none;
       border-radius: 12px;
@@ -106,10 +102,7 @@
       cursor: pointer;
     }
 
-    .mode-btn.active {
-      background: linear-gradient(135deg, #0284c7, #0ea5e9);
-      color: #fff;
-    }
+    .mode-btn.active { background: linear-gradient(135deg, #0284c7, #0ea5e9); color: #fff; }
 
     .card {
       background: var(--card);
@@ -145,12 +138,7 @@
     .btn-secondary { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
     .btn-danger { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
 
-    .mini-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
-    }
+    .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
 
     .mini-box {
       background: #0b1324;
@@ -213,22 +201,20 @@
 
   <div class="header">
     <div>
-      <h1>📱 VitalSync Hardware Hub</h1>
+      <h1>📱 VitalSync Phone Hub</h1>
       <small>Private Encrypted Bridge</small>
     </div>
     <span class="status-pill" id="cloudPill">☁️ Connecting...</span>
   </div>
 
-  <!-- Logged-in Private Space Strip -->
   <div class="user-strip">
     <span>🔒 Synced to: <strong>{{ doctor.email }}</strong></span>
     <a href="/logout">Sign Out</a>
   </div>
 
-  <!-- Phone PWA Install Button -->
-  <button id="phoneInstallBtn" class="install-banner">⬇ Install VitalSync App on This Phone</button>
+  <!-- Dedicated Phone App Install Button (Always Visible unless already installed) -->
+  <button id="phoneInstallBtn" class="install-banner">⬇ Download / Install VitalSync Phone App</button>
 
-  <!-- Live Vitals Preview -->
   <div class="mini-grid">
     <div class="mini-box"><span>Heart Rate</span><strong id="mHr" style="color:#fb7185;">--</strong></div>
     <div class="mini-box"><span>SpO2</span><strong id="mSpo2" style="color:#38bdf8;">--%</strong></div>
@@ -238,7 +224,6 @@
     <div class="mini-box"><span>Distance (km)</span><strong id="mDist" style="color:#2dd4bf;">0.00</strong></div>
   </div>
 
-  <!-- Hybrid Mode Switcher -->
   <div class="mode-switch">
     <button class="mode-btn active" id="btnWatchMode" onclick="setMode('watch')">⌚ Watch / BLE Mode</button>
     <button class="mode-btn" id="btnPhoneMode" onclick="setMode('phone')">📱 Phone Hybrid Mode</button>
@@ -251,7 +236,7 @@
       <span id="watchState" style="color:var(--amber);">Disconnected</span>
     </div>
     <p style="font-size:0.78rem; color:var(--muted); line-height:1.45;">
-      Supports Fire-Boltt (0xFEEA/0xFEE7), Standard BLE HR (0x180D), SpO2, Steps & Charging Detection. Close the watch's own app first if it doesn't show up.
+      Auto-Reconnect enabled! Once paired, the app automatically reconnects whenever your Fire-Boltt watch is in Bluetooth range.
     </p>
     <button class="btn btn-primary" onclick="connectUniversalWatch()">🔍 Scan & Connect Watch</button>
     <button class="btn btn-danger hidden" id="disconnectWatchBtn" onclick="disconnectWatch()">✖ Disconnect & Wipe Laptop View</button>
@@ -290,22 +275,25 @@
   <div class="card">
     <div class="card-title">
       <span>🎛️ Clinical Alert Demo Simulator</span>
-      <span style="color:var(--muted);">Private to Your Account</span>
+      <span style="color:var(--green);">10s Fast Email Trigger</span>
     </div>
+    <p style="font-size:0.74rem; color:var(--muted); margin-bottom:8px;">
+      Drag Heart Rate below 50 or above 120 BPM, OR SpO2 below 92% to trigger an instant live Email alert.
+    </p>
     <div class="slider-row">
       <label><span>Heart Rate (BPM)</span><strong id="simHrLbl">78 BPM</strong></label>
-      <input type="range" min="40" max="150" value="78" id="simHr" oninput="sendSimulated()" />
+      <input type="range" min="40" max="150" value="78" id="simHr" oninput="sendSimulated()" onchange="sendSimulated()" />
     </div>
     <div class="slider-row">
       <label><span>Blood Oxygen (SpO2 %)</span><strong id="simSpo2Lbl">98%</strong></label>
-      <input type="range" min="85" max="100" value="98" id="simSpo2" oninput="sendSimulated()" />
+      <input type="range" min="85" max="100" value="98" id="simSpo2" oninput="sendSimulated()" onchange="sendSimulated()" />
     </div>
   </div>
 
   <!-- SYSTEM LOG -->
   <div class="card">
     <div class="card-title"><span>🖥️ Live Telemetry Log</span><span id="wakeStatus" style="color:var(--muted);">WakeLock: Off</span></div>
-    <div class="log-box" id="logBox">Private session ready. Connect watch and start HR/SpO2 measurement on watch.</div>
+    <div class="log-box" id="logBox">Private session ready. Checking for previously paired watch in range...</div>
   </div>
 
   <script>
@@ -316,6 +304,7 @@
     let lastBattery = null;
     let batteryTimer = null;
     let stepPollTimer = null;
+    let autoReconnectTimer = null;
     let wakeLock = null;
     let manualDisconnect = false;
 
@@ -362,23 +351,32 @@
       box.innerHTML = `[${t}] ${msg}<br>` + box.innerHTML;
     }
 
-    // Phone PWA Install Prompt
-    let deferredPrompt;
+    // Dedicated Phone App Install Logic
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('phoneInstallBtn');
+
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+      installBtn.style.display = 'none';
+    }
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      document.getElementById('phoneInstallBtn').style.display = 'block';
+      installBtn.style.display = 'block';
     });
 
-    document.getElementById('phoneInstallBtn').addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      document.getElementById('phoneInstallBtn').style.display = 'none';
+    installBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice.outcome === 'accepted') installBtn.style.display = 'none';
+        deferredPrompt = null;
+      } else {
+        alert('To install VitalSync Phone Hub:\n\n1. Tap the 3 dots (⋮) at the top-right of Chrome.\n2. Tap "Install app" or "Add to Home screen".\n\nIt will install as a separate phone app!');
+      }
     });
 
-    // Socket status & Instant Wipe when Chrome tab closes
+    // Socket status & Instant Wipe
     socket.on('connect', () => {
       document.getElementById('cloudPill').textContent = '☁️ Private Live';
       socket.emit('register_sensor_client');
@@ -405,9 +403,9 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         requestWakeLock();
-        if (bleDevice && !bleDevice.gatt.connected && !manualDisconnect) {
-          log('App resumed — attempting Auto-Reconnect...');
-          connectGattServices(bleDevice);
+        if (!isWatchConnected && !manualDisconnect) {
+          if (bleDevice) connectGattServices(bleDevice);
+          else tryAutoConnectRememberedWatch();
         }
       }
     });
@@ -437,7 +435,49 @@
     }
 
     // ==========================================
-    // 1. EXACT WORKING FIRE-BOLTT + UNIVERSAL BLE LOGIC
+    // SMART AUTO-CONNECT WHEN WATCH IS IN RANGE
+    // ==========================================
+    async function tryAutoConnectRememberedWatch() {
+      if (!navigator.bluetooth || !navigator.bluetooth.getDevices || manualDisconnect || isWatchConnected) return;
+      try {
+        const devices = await navigator.bluetooth.getDevices();
+        if (!devices || devices.length === 0) return;
+        const target = devices.find(d => (d.name || '').includes('FB') || (d.name || '').includes('BSW')) || devices[0];
+        bleDevice = target;
+        log(`🔄 Found remembered watch (${target.name || 'Watch'}). Auto-connecting...`);
+
+        if (target.watchAdvertisements) {
+          const abortCtrl = new AbortController();
+          target.addEventListener('advertisementreceived', async () => {
+            abortCtrl.abort();
+            if (!isWatchConnected && !manualDisconnect) {
+              await connectGattServices(target);
+            }
+          }, { once: true });
+          try { await target.watchAdvertisements({ signal: abortCtrl.signal }); } catch (e) {}
+        }
+        await connectGattServices(target);
+      } catch (e) {
+        log('Auto-connect waiting for watch in range...');
+      }
+    }
+
+    window.addEventListener('load', () => {
+      setTimeout(tryAutoConnectRememberedWatch, 1200);
+    });
+
+    function startBackgroundReconnectLoop() {
+      if (autoReconnectTimer) clearInterval(autoReconnectTimer);
+      autoReconnectTimer = setInterval(() => {
+        if (!isWatchConnected && !manualDisconnect && bleDevice) {
+          log('🔄 Checking if watch is back in range...');
+          connectGattServices(bleDevice);
+        }
+      }, 6000);
+    }
+
+    // ==========================================
+    // 1. FIRE-BOLTT + UNIVERSAL BLE LOGIC
     // ==========================================
     async function connectUniversalWatch() {
       if (!navigator.bluetooth) {
@@ -458,14 +498,12 @@
           if (batteryTimer) clearInterval(batteryTimer);
           if (stepPollTimer) clearInterval(stepPollTimer);
           if (manualDisconnect) return;
-          document.getElementById('watchState').textContent = 'Disconnected';
-          document.getElementById('watchState').style.color = '#f43f5e';
+          document.getElementById('watchState').textContent = 'Searching (Out of Range)';
+          document.getElementById('watchState').style.color = '#f59e0b';
           resetLocalState();
           socket.emit('sensor_disconnected');
-          log('Watch disconnected — laptop wiped. Retrying in 4s...');
-          setTimeout(() => {
-            if (bleDevice && !bleDevice.gatt.connected && !manualDisconnect) connectGattServices(bleDevice);
-          }, 4000);
+          log('Watch out of range — laptop wiped. Auto-reconnecting when back in range...');
+          startBackgroundReconnectLoop();
         });
 
         await connectGattServices(bleDevice);
@@ -478,6 +516,7 @@
       try {
         const server = await device.gatt.connect();
         isWatchConnected = true;
+        if (autoReconnectTimer) clearInterval(autoReconnectTimer);
         resetLocalState();
         state.device_name = device.name || 'BLE Smartwatch';
         state.source = 'Smartwatch (BLE)';
@@ -486,7 +525,7 @@
         document.getElementById('disconnectWatchBtn').classList.remove('hidden');
         log('✅ Connected to ' + state.device_name);
 
-        // 1. Battery (0x180F -> 0x2A19) + 3-Tier Charging Detection
+        // 1. Battery (0x180F -> 0x2A19)
         try {
           const batService = await server.getPrimaryService(0x180f);
           const batChar = await batService.getCharacteristic(0x2a19);
@@ -494,12 +533,8 @@
             try {
               const val = (await batChar.readValue()).getUint8(0);
               if (val >= 0 && val <= 100) {
-                if (lastBattery !== null && val > lastBattery) {
-                  state.charging = true;
-                  log(`⚡ Charging detected (${lastBattery}% → ${val}%)`);
-                } else if (lastBattery !== null && val < lastBattery) {
-                  state.charging = false;
-                }
+                if (lastBattery !== null && val > lastBattery) state.charging = true;
+                else if (lastBattery !== null && val < lastBattery) state.charging = false;
                 lastBattery = val;
                 state.battery = val;
                 syncUIAndCloud();
@@ -509,15 +544,7 @@
           await readBat();
           if (batteryTimer) clearInterval(batteryTimer);
           batteryTimer = setInterval(readBat, 20000);
-
-          try {
-            const pwrChar = await batService.getCharacteristic(0x2a1a);
-            const pwrVal = (await pwrChar.readValue()).getUint8(0);
-            state.charging = ((pwrVal >> 4) & 0x03) === 3;
-            syncUIAndCloud();
-          } catch (e) {}
-          log('Battery service active: ' + state.battery + '%');
-        } catch (e) { log('Battery service skipped'); }
+        } catch (e) {}
 
         // 2. Standard Live Heart Rate (0x180D -> 0x2A37)
         try {
@@ -534,13 +561,11 @@
               syncUIAndCloud();
             }
           });
-          log('Listening on Standard HR (0x180D)...');
-        } catch (e) { log('Standard HR (0x180D) not present'); }
+        } catch (e) {}
 
-        // 3. EXACT Original Fire-Boltt SpO2/HR (0xFEEA -> 0xFEE3) & Activity (0xFEEA -> 0xFEE1)
+        // 3. Fire-Boltt SpO2/HR (0xFEEA -> 0xFEE3) & Activity (0xFEEA -> 0xFEE1)
         try {
           const customService = await server.getPrimaryService(0xfeea);
-
           const fee3Char = await customService.getCharacteristic(0xfee3);
           await fee3Char.startNotifications();
           fee3Char.addEventListener('characteristicvaluechanged', (event) => {
@@ -553,8 +578,6 @@
               state.heart_rate = bytes[5];
               log(`❤️ HR (FEE3): ${bytes[5]} BPM`);
               syncUIAndCloud();
-            } else {
-              log(`FEE3 raw: [${Array.from(bytes).slice(0, 8).join(',')}]`);
             }
           });
 
@@ -576,10 +599,9 @@
           await fee1Char.startNotifications();
           fee1Char.addEventListener('characteristicvaluechanged', (e) => parseFee1(e.target.value));
           try { parseFee1(await fee1Char.readValue()); } catch (e) {}
-          log('Listening on Custom 0xFEEA (FEE3 HR/SpO2 & FEE1 Activity)...');
-        } catch (e) { log('Custom 0xFEEA not present on this watch'); }
+        } catch (e) {}
 
-        // 4. EXACT Original Steps Service (0xFEE7 -> 0xFEA1) + 1 sec Fast Polling
+        // 4. Steps Service (0xFEE7 -> 0xFEA1) + 1s Fast Polling
         try {
           const stepService = await server.getPrimaryService(0xfee7);
           const stepChar = await stepService.getCharacteristic(0xfea1);
@@ -607,12 +629,11 @@
             try { parseSteps(await stepChar.readValue()); } catch (e) {}
             isReading = false;
           }, 1000);
-          log('Listening on Steps 0xFEE7 (1s fast polling)...');
-        } catch (e) { log('Steps 0xFEE7 not present on this watch'); }
+        } catch (e) {}
 
         syncUIAndCloud();
       } catch (err) {
-        log('GATT error: ' + err.message);
+        log('Watch not in range yet, retrying...');
       }
     }
 
@@ -621,6 +642,7 @@
       isWatchConnected = false;
       if (batteryTimer) clearInterval(batteryTimer);
       if (stepPollTimer) clearInterval(stepPollTimer);
+      if (autoReconnectTimer) clearInterval(autoReconnectTimer);
       if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
       bleDevice = null;
       resetLocalState();
@@ -628,7 +650,7 @@
       document.getElementById('watchState').textContent = 'Disconnected';
       document.getElementById('watchState').style.color = '#f59e0b';
       document.getElementById('disconnectWatchBtn').classList.add('hidden');
-      log('Watch disconnected & laptop dashboard wiped instantly.');
+      log('Watch disconnected & laptop dashboard wiped.');
     }
 
     // ==========================================
@@ -651,7 +673,6 @@
         if (ppgStream) ppgStream.getTracks().forEach(t => t.stop());
         video.style.display = 'none';
         btn.textContent = '📸 Start Camera PPG Heart Rate';
-        log('Camera PPG stopped.');
         return;
       }
 
@@ -747,27 +768,18 @@
       } catch (e) {}
     }
 
-    // ==========================================
-    // 3. ADDITIONAL BLE MEDICAL HARDWARE + GPS
-    // ==========================================
     async function pairMedicalDevice(type, serviceUuid) {
       if (!navigator.bluetooth) { alert('Use Chrome on Android/Desktop for BLE.'); return; }
       try {
-        log(`Scanning for BLE ${type.toUpperCase()} device...`);
-        const dev = await navigator.bluetooth.requestDevice({
-          filters: [{ services: [serviceUuid] }]
-        });
+        const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [serviceUuid] }] });
         await dev.gatt.connect();
-        log(`Paired ${dev.name || type.toUpperCase()} successfully!`);
         state.device_name = dev.name || type.toUpperCase();
         syncUIAndCloud();
-      } catch (err) {
-        log(`BLE ${type.toUpperCase()} pairing cancelled: ${err.message}`);
-      }
+      } catch (err) {}
     }
 
     function shareLiveGPS() {
-      if (!navigator.geolocation) { log('GPS not supported.'); return; }
+      if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           state.lat = pos.coords.latitude;
@@ -775,7 +787,7 @@
           log(`📍 Live GPS shared (${state.lat.toFixed(4)}, ${state.lng.toFixed(4)})`);
           syncUIAndCloud();
         },
-        (err) => log('GPS permission denied: ' + err.message),
+        (err) => log('GPS error: ' + err.message),
         { enableHighAccuracy: true }
       );
     }
