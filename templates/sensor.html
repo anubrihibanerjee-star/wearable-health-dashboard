@@ -135,6 +135,7 @@
     }
 
     .btn-primary { background: linear-gradient(135deg, #0ea5e9, #10b981); }
+    .btn-connected { background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #34d399; }
     .btn-secondary { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; }
     .btn-danger { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
 
@@ -212,7 +213,6 @@
     <a href="/logout">Sign Out</a>
   </div>
 
-  <!-- Dedicated Phone App Install Button (Always Visible unless already installed) -->
   <button id="phoneInstallBtn" class="install-banner">⬇ Download / Install VitalSync Phone App</button>
 
   <div class="mini-grid">
@@ -236,9 +236,9 @@
       <span id="watchState" style="color:var(--amber);">Disconnected</span>
     </div>
     <p style="font-size:0.78rem; color:var(--muted); line-height:1.45;">
-      Auto-Reconnect enabled! Once paired, the app automatically reconnects whenever your Fire-Boltt watch is in Bluetooth range.
+      Switching modes wipes HR/SpO2/BP cleanly. Returning to Watch Mode automatically reads your watch's actual live step count.
     </p>
-    <button class="btn btn-primary" onclick="connectUniversalWatch()">🔍 Scan & Connect Watch</button>
+    <button class="btn btn-primary" id="connectWatchBtn" onclick="connectUniversalWatch()">🔍 Scan & Connect Watch</button>
     <button class="btn btn-danger hidden" id="disconnectWatchBtn" onclick="disconnectWatch()">✖ Disconnect & Wipe Laptop View</button>
   </div>
 
@@ -246,10 +246,10 @@
   <div id="phonePanel" class="card hidden">
     <div class="card-title">
       <span>📱 Fail-Safe Phone Sensors</span>
-      <span style="color:var(--green);">Watch Backup</span>
+      <span style="color:var(--green);">Steps Carried Over</span>
     </div>
     <p style="font-size:0.78rem; color:var(--muted); line-height:1.45;">
-      Place your fingertip over the rear camera & flash for Heart Rate (Camera PPG), and walk with phone to track Steps.
+      Watch HR/SpO2/BP wiped. Your previous steps are kept and new walking steps will add to it automatically.
     </p>
     <video id="ppgVideo" playsinline muted></video>
     <canvas id="ppgCanvas" width="64" height="64" class="hidden"></canvas>
@@ -293,7 +293,7 @@
   <!-- SYSTEM LOG -->
   <div class="card">
     <div class="card-title"><span>🖥️ Live Telemetry Log</span><span id="wakeStatus" style="color:var(--muted);">WakeLock: Off</span></div>
-    <div class="log-box" id="logBox">Private session ready. Checking for previously paired watch in range...</div>
+    <div class="log-box" id="logBox">Private session ready. Checking for previously paired watch...</div>
   </div>
 
   <script>
@@ -301,6 +301,9 @@
     let currentMode = 'watch';
     let bleDevice = null;
     let isWatchConnected = false;
+    let activeStepChar = null;
+    let activeFee1Char = null;
+    let activeBatChar = null;
     let lastBattery = null;
     let batteryTimer = null;
     let stepPollTimer = null;
@@ -326,9 +329,17 @@
       device_name: 'Not Connected'
     };
 
-    function resetLocalState() {
+    function wipeVitalsKeepSteps() {
       state.heart_rate = 0;
       state.spo2 = 0;
+      state.bp_sys = null;
+      state.bp_dia = null;
+      state.temperature = null;
+      state.glucose = null;
+    }
+
+    function resetAllState() {
+      wipeVitalsKeepSteps();
       state.steps = 0;
       state.calories = 0;
       state.distance = 0.0;
@@ -337,12 +348,37 @@
       state.source = 'Standby';
       state.device_name = 'Not Connected';
       lastBattery = null;
-      document.getElementById('mHr').textContent = '--';
-      document.getElementById('mSpo2').textContent = '--%';
-      document.getElementById('mBat').textContent = '--%';
-      document.getElementById('mSteps').textContent = '0';
-      document.getElementById('mCal').textContent = '0';
-      document.getElementById('mDist').textContent = '0.00';
+      renderLocalUI();
+    }
+
+    function renderLocalUI() {
+      document.getElementById('mHr').textContent = state.heart_rate > 0 ? state.heart_rate : '--';
+      document.getElementById('mSpo2').textContent = state.spo2 > 0 ? state.spo2 + '%' : '--%';
+      document.getElementById('mBat').textContent = state.battery !== null ? (state.charging ? '⚡' : '') + state.battery + '%' : '--%';
+      document.getElementById('mSteps').textContent = state.steps;
+      document.getElementById('mCal').textContent = state.calories;
+      document.getElementById('mDist').textContent = Number(state.distance).toFixed(2);
+    }
+
+    function updateWatchConnectedUI(connected, name) {
+      const btn = document.getElementById('connectWatchBtn');
+      const stateEl = document.getElementById('watchState');
+      const discBtn = document.getElementById('disconnectWatchBtn');
+      if (connected) {
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-connected');
+        btn.textContent = `✅ Connected to Watch (${name || 'BLE Watch'})`;
+        stateEl.textContent = '✅ Connected to Watch';
+        stateEl.style.color = '#10b981';
+        discBtn.classList.remove('hidden');
+      } else {
+        btn.classList.remove('btn-connected');
+        btn.classList.add('btn-primary');
+        btn.textContent = '🔍 Scan & Connect Watch';
+        stateEl.textContent = 'Disconnected';
+        stateEl.style.color = '#f59e0b';
+        discBtn.classList.add('hidden');
+      }
     }
 
     function log(msg) {
@@ -372,14 +408,12 @@
         if (choice.outcome === 'accepted') installBtn.style.display = 'none';
         deferredPrompt = null;
       } else {
-        alert('To install VitalSync Phone Hub:\n\n1. Tap the 3 dots (⋮) at the top-right of Chrome.\n2. Tap "Install app" or "Add to Home screen".\n\nIt will install as a separate phone app!');
+        alert('To install VitalSync Phone Hub:\n\n1. Tap the 3 dots (⋮) in Chrome.\n2. Tap "Install app" or "Add to Home screen".');
       }
     });
 
-    // Socket status & Instant Wipe
     socket.on('connect', () => {
       document.getElementById('cloudPill').textContent = '☁️ Private Live';
-      socket.emit('register_sensor_client');
       log('Connected to your private cloud room.');
     });
 
@@ -403,7 +437,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         requestWakeLock();
-        if (!isWatchConnected && !manualDisconnect) {
+        if (currentMode === 'watch' && !isWatchConnected && !manualDisconnect) {
           if (bleDevice) connectGattServices(bleDevice);
           else tryAutoConnectRememberedWatch();
         }
@@ -411,26 +445,90 @@
     });
 
     function syncUIAndCloud() {
-      document.getElementById('mHr').textContent = state.heart_rate > 0 ? state.heart_rate : '--';
-      document.getElementById('mSpo2').textContent = state.spo2 > 0 ? state.spo2 + '%' : '--%';
-      document.getElementById('mBat').textContent = state.battery !== null ? (state.charging ? '⚡' : '') + state.battery + '%' : '--%';
-      document.getElementById('mSteps').textContent = state.steps;
-      document.getElementById('mCal').textContent = state.calories;
-      document.getElementById('mDist').textContent = Number(state.distance).toFixed(2);
+      renderLocalUI();
       socket.emit('sensor_data', state);
     }
 
-    function setMode(mode) {
+    // ==========================================
+    // SMART MODE SWITCHER (WATCH <-> PHONE)
+    // ==========================================
+    async function setMode(mode) {
+      if (mode === currentMode) return;
       currentMode = mode;
       document.getElementById('btnWatchMode').classList.toggle('active', mode === 'watch');
       document.getElementById('btnPhoneMode').classList.toggle('active', mode === 'phone');
       document.getElementById('watchPanel').classList.toggle('hidden', mode !== 'watch');
       document.getElementById('phonePanel').classList.toggle('hidden', mode !== 'phone');
+
       if (mode === 'phone') {
-        state.source = 'Phone Hybrid Sensors';
-        state.device_name = 'Smartphone (Camera PPG + Accel)';
-        readPhoneBattery();
+        // 1. Wipe HR, SpO2, BP, Temp, Glucose — KEEP STEPS!
+        const carriedSteps = state.steps || 0;
+        wipeVitalsKeepSteps();
+        state.steps = carriedSteps;
+        state.distance = Number((carriedSteps * 0.00076).toFixed(2));
+        state.calories = Math.round(carriedSteps * 0.04);
+        state.source = 'Phone Hybrid Mode';
+        state.device_name = 'Smartphone Sensors';
+        await readPhoneBattery();
         syncUIAndCloud();
+        log(`📱 Phone Mode: HR/SpO2/BP wiped. Steps carried over: ${carriedSteps}`);
+      } else {
+        // Switching back to Watch Mode: Stop phone sensors & wipe HR/SpO2/BP
+        stopPhoneSensorsIfRunning();
+        wipeVitalsKeepSteps();
+        if (isWatchConnected && bleDevice && bleDevice.gatt.connected) {
+          state.source = 'Smartwatch (BLE)';
+          state.device_name = bleDevice.name || 'BLE Smartwatch';
+          updateWatchConnectedUI(true, state.device_name);
+          log('⌚ Watch Mode: HR/SpO2/BP wiped. Reading actual live steps from watch...');
+          await readWatchLiveStepsNow();
+          syncUIAndCloud();
+        } else {
+          resetAllState();
+          updateWatchConnectedUI(false);
+          syncUIAndCloud();
+          log('⌚ Watch Mode: Data wiped. Checking for watch in range...');
+          tryAutoConnectRememberedWatch();
+        }
+      }
+    }
+
+    async function readWatchLiveStepsNow() {
+      let updated = false;
+      if (activeStepChar) {
+        try {
+          const val = await activeStepChar.readValue();
+          const bytes = new Uint8Array(val.buffer);
+          if (bytes.length >= 4 && (bytes[0] & 0x01)) {
+            const s = bytes[1] + (bytes[2] << 8) + (bytes[3] << 16);
+            state.steps = s;
+            state.distance = Number((s * 0.00076).toFixed(2));
+            state.calories = Math.round(s * 0.04);
+            updated = true;
+            log(`⌚ Live Watch Steps synced: ${s}`);
+          }
+        } catch (e) {}
+      }
+      if (!updated && activeFee1Char) {
+        try {
+          const val = await activeFee1Char.readValue();
+          const b = new Uint8Array(val.buffer);
+          if (b.length >= 9) {
+            const newSteps = b[0] + (b[1] << 8) + (b[2] << 16);
+            const rawDistMeters = b[3] + (b[4] << 8) + (b[5] << 16);
+            const rawCal = b[6] + (b[7] << 8) + (b[8] << 16);
+            state.steps = newSteps;
+            state.distance = Number((rawDistMeters / 1000).toFixed(2));
+            state.calories = rawCal;
+            log(`⌚ Live Watch Activity synced: ${newSteps} steps`);
+          }
+        } catch (e) {}
+      }
+      if (activeBatChar) {
+        try {
+          const bat = (await activeBatChar.readValue()).getUint8(0);
+          if (bat >= 0 && bat <= 100) state.battery = bat;
+        } catch (e) {}
       }
     }
 
@@ -444,7 +542,7 @@
         if (!devices || devices.length === 0) return;
         const target = devices.find(d => (d.name || '').includes('FB') || (d.name || '').includes('BSW')) || devices[0];
         bleDevice = target;
-        log(`🔄 Found remembered watch (${target.name || 'Watch'}). Auto-connecting...`);
+        log(`🔄 Remembered watch (${target.name || 'Watch'}) found. Auto-connecting...`);
 
         if (target.watchAdvertisements) {
           const abortCtrl = new AbortController();
@@ -458,18 +556,18 @@
         }
         await connectGattServices(target);
       } catch (e) {
-        log('Auto-connect waiting for watch in range...');
+        log('Tap "Scan & Connect Watch" once to connect.');
       }
     }
 
     window.addEventListener('load', () => {
-      setTimeout(tryAutoConnectRememberedWatch, 1200);
+      setTimeout(tryAutoConnectRememberedWatch, 1000);
     });
 
     function startBackgroundReconnectLoop() {
       if (autoReconnectTimer) clearInterval(autoReconnectTimer);
       autoReconnectTimer = setInterval(() => {
-        if (!isWatchConnected && !manualDisconnect && bleDevice) {
+        if (!isWatchConnected && !manualDisconnect && bleDevice && currentMode === 'watch') {
           log('🔄 Checking if watch is back in range...');
           connectGattServices(bleDevice);
         }
@@ -484,6 +582,10 @@
         alert('Web Bluetooth requires Chrome on Android or Desktop.');
         return;
       }
+      if (isWatchConnected && bleDevice && bleDevice.gatt.connected) {
+        log('✅ Already connected to ' + (bleDevice.name || 'Watch'));
+        return;
+      }
       manualDisconnect = false;
       requestWakeLock();
       try {
@@ -495,14 +597,18 @@
 
         bleDevice.addEventListener('gattserverdisconnected', () => {
           isWatchConnected = false;
+          activeStepChar = null;
+          activeFee1Char = null;
+          activeBatChar = null;
           if (batteryTimer) clearInterval(batteryTimer);
           if (stepPollTimer) clearInterval(stepPollTimer);
+          updateWatchConnectedUI(false);
           if (manualDisconnect) return;
-          document.getElementById('watchState').textContent = 'Searching (Out of Range)';
-          document.getElementById('watchState').style.color = '#f59e0b';
-          resetLocalState();
-          socket.emit('sensor_disconnected');
-          log('Watch out of range — laptop wiped. Auto-reconnecting when back in range...');
+          if (currentMode === 'watch') {
+            resetAllState();
+            socket.emit('sensor_disconnected');
+            log('Watch disconnected — laptop wiped. Auto-reconnecting when in range...');
+          }
           startBackgroundReconnectLoop();
         });
 
@@ -517,21 +623,23 @@
         const server = await device.gatt.connect();
         isWatchConnected = true;
         if (autoReconnectTimer) clearInterval(autoReconnectTimer);
-        resetLocalState();
-        state.device_name = device.name || 'BLE Smartwatch';
-        state.source = 'Smartwatch (BLE)';
-        document.getElementById('watchState').textContent = 'Connected: ' + state.device_name;
-        document.getElementById('watchState').style.color = '#10b981';
-        document.getElementById('disconnectWatchBtn').classList.remove('hidden');
-        log('✅ Connected to ' + state.device_name);
+        if (currentMode === 'watch') resetAllState();
+        const devName = device.name || 'BLE Smartwatch';
+        if (currentMode === 'watch') {
+          state.device_name = devName;
+          state.source = 'Smartwatch (BLE)';
+        }
+        updateWatchConnectedUI(true, devName);
+        log('✅ Connected to Watch: ' + devName);
 
         // 1. Battery (0x180F -> 0x2A19)
         try {
           const batService = await server.getPrimaryService(0x180f);
-          const batChar = await batService.getCharacteristic(0x2a19);
+          activeBatChar = await batService.getCharacteristic(0x2a19);
           const readBat = async () => {
+            if (currentMode !== 'watch' || !activeBatChar) return;
             try {
-              const val = (await batChar.readValue()).getUint8(0);
+              const val = (await activeBatChar.readValue()).getUint8(0);
               if (val >= 0 && val <= 100) {
                 if (lastBattery !== null && val > lastBattery) state.charging = true;
                 else if (lastBattery !== null && val < lastBattery) state.charging = false;
@@ -552,6 +660,7 @@
           const hrChar = await hrService.getCharacteristic(0x2a37);
           await hrChar.startNotifications();
           hrChar.addEventListener('characteristicvaluechanged', (event) => {
+            if (currentMode !== 'watch') return;
             const val = event.target.value;
             const flags = val.getUint8(0);
             const bpm = (flags & 0x01) ? val.getUint16(1, true) : val.getUint8(1);
@@ -569,6 +678,7 @@
           const fee3Char = await customService.getCharacteristic(0xfee3);
           await fee3Char.startNotifications();
           fee3Char.addEventListener('characteristicvaluechanged', (event) => {
+            if (currentMode !== 'watch') return;
             const bytes = new Uint8Array(event.target.value.buffer);
             if (bytes.length >= 6 && bytes[4] === 107 && bytes[5] > 0) {
               state.spo2 = bytes[5];
@@ -581,8 +691,9 @@
             }
           });
 
-          const fee1Char = await customService.getCharacteristic(0xfee1);
+          activeFee1Char = await customService.getCharacteristic(0xfee1);
           const parseFee1 = (val) => {
+            if (currentMode !== 'watch') return;
             const b = new Uint8Array(val.buffer);
             if (b.length >= 9) {
               const newSteps = b[0] + (b[1] << 8) + (b[2] << 16);
@@ -596,60 +707,62 @@
               }
             }
           };
-          await fee1Char.startNotifications();
-          fee1Char.addEventListener('characteristicvaluechanged', (e) => parseFee1(e.target.value));
-          try { parseFee1(await fee1Char.readValue()); } catch (e) {}
+          await activeFee1Char.startNotifications();
+          activeFee1Char.addEventListener('characteristicvaluechanged', (e) => parseFee1(e.target.value));
+          try { parseFee1(await activeFee1Char.readValue()); } catch (e) {}
         } catch (e) {}
 
         // 4. Steps Service (0xFEE7 -> 0xFEA1) + 1s Fast Polling
         try {
           const stepService = await server.getPrimaryService(0xfee7);
-          const stepChar = await stepService.getCharacteristic(0xfea1);
+          activeStepChar = await stepService.getCharacteristic(0xfea1);
           const parseSteps = (val) => {
+            if (currentMode !== 'watch') return;
             const bytes = new Uint8Array(val.buffer);
             if (bytes.length >= 4 && (bytes[0] & 0x01)) {
               const s = bytes[1] + (bytes[2] << 8) + (bytes[3] << 16);
               if (s !== state.steps) {
                 state.steps = s;
-                if (!state.distance) state.distance = Number((s * 0.00076).toFixed(2));
-                if (!state.calories) state.calories = Math.round(s * 0.04);
+                state.distance = Number((s * 0.00076).toFixed(2));
+                state.calories = Math.round(s * 0.04);
                 syncUIAndCloud();
               }
             }
           };
-          parseSteps(await stepChar.readValue());
-          await stepChar.startNotifications();
-          stepChar.addEventListener('characteristicvaluechanged', (e) => parseSteps(e.target.value));
+          parseSteps(await activeStepChar.readValue());
+          await activeStepChar.startNotifications();
+          activeStepChar.addEventListener('characteristicvaluechanged', (e) => parseSteps(e.target.value));
 
           let isReading = false;
           if (stepPollTimer) clearInterval(stepPollTimer);
           stepPollTimer = setInterval(async () => {
-            if (!isWatchConnected || isReading) return;
+            if (!isWatchConnected || isReading || currentMode !== 'watch' || !activeStepChar) return;
             isReading = true;
-            try { parseSteps(await stepChar.readValue()); } catch (e) {}
+            try { parseSteps(await activeStepChar.readValue()); } catch (e) {}
             isReading = false;
           }, 1000);
         } catch (e) {}
 
-        syncUIAndCloud();
+        if (currentMode === 'watch') syncUIAndCloud();
       } catch (err) {
-        log('Watch not in range yet, retrying...');
+        log('Watch not in range yet.');
       }
     }
 
     function disconnectWatch() {
       manualDisconnect = true;
       isWatchConnected = false;
+      activeStepChar = null;
+      activeFee1Char = null;
+      activeBatChar = null;
       if (batteryTimer) clearInterval(batteryTimer);
       if (stepPollTimer) clearInterval(stepPollTimer);
       if (autoReconnectTimer) clearInterval(autoReconnectTimer);
       if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
       bleDevice = null;
-      resetLocalState();
+      resetAllState();
+      updateWatchConnectedUI(false);
       socket.emit('sensor_disconnected');
-      document.getElementById('watchState').textContent = 'Disconnected';
-      document.getElementById('watchState').style.color = '#f59e0b';
-      document.getElementById('disconnectWatchBtn').classList.add('hidden');
       log('Watch disconnected & laptop dashboard wiped.');
     }
 
@@ -660,6 +773,23 @@
     let ppgStream = null;
     let ppgInterval = null;
     let redSamples = [];
+    let accelActive = false;
+    let lastStepTs = 0;
+
+    function stopPhoneSensorsIfRunning() {
+      if (ppgActive) {
+        ppgActive = false;
+        clearInterval(ppgInterval);
+        if (ppgStream) ppgStream.getTracks().forEach(t => t.stop());
+        document.getElementById('ppgVideo').style.display = 'none';
+        document.getElementById('ppgBtn').textContent = '📸 Start Camera PPG Heart Rate';
+      }
+      if (accelActive) {
+        window.removeEventListener('devicemotion', onMotion);
+        accelActive = false;
+        document.getElementById('accelBtn').textContent = '👟 Enable Phone Step Counter';
+      }
+    }
 
     async function toggleCameraPPG() {
       const btn = document.getElementById('ppgBtn');
@@ -668,11 +798,7 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
       if (ppgActive) {
-        ppgActive = false;
-        clearInterval(ppgInterval);
-        if (ppgStream) ppgStream.getTracks().forEach(t => t.stop());
-        video.style.display = 'none';
-        btn.textContent = '📸 Start Camera PPG Heart Rate';
+        stopPhoneSensorsIfRunning();
         return;
       }
 
@@ -693,6 +819,7 @@
         log('Camera PPG active — keep finger steady over lens & flash.');
 
         ppgInterval = setInterval(() => {
+          if (currentMode !== 'phone') return;
           ctx.drawImage(video, 0, 0, 64, 64);
           const data = ctx.getImageData(0, 0, 64, 64).data;
           let redSum = 0;
@@ -723,9 +850,6 @@
       }
     }
 
-    let accelActive = false;
-    let lastStepTs = 0;
-
     function togglePhoneSteps() {
       const btn = document.getElementById('accelBtn');
       if (accelActive) {
@@ -737,10 +861,11 @@
       window.addEventListener('devicemotion', onMotion);
       accelActive = true;
       btn.textContent = '✅ Phone Step Counter Active';
-      log('Phone Accelerometer pedometer enabled.');
+      log('Phone Step Counter active (adding on top of current steps).');
     }
 
     function onMotion(e) {
+      if (currentMode !== 'phone') return;
       const acc = e.accelerationIncludingGravity;
       if (!acc) return;
       const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
@@ -750,10 +875,8 @@
         state.steps += 1;
         state.distance = Number((state.steps * 0.00076).toFixed(2));
         state.calories = Math.round(state.steps * 0.04);
-        if (currentMode === 'phone') {
-          state.source = 'Phone Hybrid Sensors';
-          syncUIAndCloud();
-        }
+        state.source = 'Phone Hybrid Mode';
+        syncUIAndCloud();
       }
     }
 
@@ -763,7 +886,6 @@
           const b = await navigator.getBattery();
           state.battery = Math.round(b.level * 100);
           state.charging = b.charging;
-          syncUIAndCloud();
         }
       } catch (e) {}
     }
