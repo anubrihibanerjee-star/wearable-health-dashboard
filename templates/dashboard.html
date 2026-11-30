@@ -220,6 +220,7 @@
     .tag-ok { background: rgba(16, 185, 129, 0.16); color: #34d399; }
     .tag-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .tag-crit { background: rgba(244, 63, 94, 0.2); color: #fb7185; }
+    .tag-blue { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
     .tag-charge { background: rgba(250, 204, 21, 0.2); color: #fde047; }
 
     .split-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; }
@@ -231,8 +232,37 @@
     .hw-item span { font-size: 0.76rem; color: var(--muted); }
     .hw-val { font-weight: 700; color: var(--primary); font-size: 0.92rem; }
 
+    .doc-mode-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #070d19;
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .doc-mode-btn {
+      padding: 11px 12px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .doc-mode-btn.active {
+      background: linear-gradient(135deg, #0284c7, #10b981);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+    }
+
     .doc-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-    .doc-controls select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: #fff; font-size: 0.86rem; }
+    .doc-controls select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: #070d19; color: #fff; font-size: 0.84rem; }
 
     .route-bar {
       display: none;
@@ -249,9 +279,9 @@
     }
 
     .map-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
-    #doctorsMap { height: 470px; border-radius: 16px; border: 1px solid var(--border); z-index: 1; }
+    #doctorsMap { height: 480px; border-radius: 16px; border: 1px solid var(--border); z-index: 1; }
 
-    .places-list { max-height: 470px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+    .places-list { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
     .place-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; transition: border-color 0.2s; }
     .place-card.selected { border-color: var(--primary); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4); }
     .place-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -290,7 +320,7 @@
       .sidebar { position: static; width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
       body { flex-direction: column; }
       .main { margin-left: 0; padding: 16px; }
-      .vitals-grid, .audit-grid, .form-grid { grid-template-columns: 1fr; }
+      .vitals-grid, .audit-grid, .form-grid, .doc-mode-bar { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -429,23 +459,41 @@
       </div>
     </section>
 
-    <!-- TAB 2: NEARBY DOCTORS & HOSPITALS (IN-APP ROUTING) -->
+    <!-- TAB 2: NEARBY DOCTORS, HOSPITALS & MEDICAL SHOPS -->
     <section id="tab-doctors" class="tab-section">
       <div class="card" style="margin-bottom:16px;">
+        <!-- TWO-OPTION MODE SWITCHER -->
+        <div class="doc-mode-bar">
+          <button class="doc-mode-btn active" id="btnDocDefault" onclick="setDoctorMode('default')">
+            🏥 Default Priority Emergency (Dum Dum)
+          </button>
+          <button class="doc-mode-btn" id="btnDocLive" onclick="setDoctorMode('live')">
+            📡 Live Area Scan (My Location — Up to 20 km)
+          </button>
+        </div>
+
         <div class="doc-controls">
           <div>
-            <h3 style="font-size:1.1rem;">🏥 Emergency Nearby Doctors, Clinics & Hospitals</h3>
+            <h3 style="font-size:1.05rem;" id="docModeTitle">🏥 Default Emergency Directory (Dum Dum / Kolkata)</h3>
             <p id="docScanSummary" style="font-size:0.84rem; color:var(--muted); margin-top:4px;">
-              Click "Scan My Location" to view nearby hospitals & plot live routes right inside this app.
+              Instant access to verified emergency hospitals, or switch to Live Area Scan for hospitals, doctors & private medical shops within 20 km of your current GPS location.
             </p>
           </div>
-          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <select id="radiusSelect">
-              <option value="2000">Within 2 km</option>
-              <option value="4000" selected>Within 4 km</option>
-              <option value="8000">Within 8 km</option>
+
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <select id="categorySelect" style="display:none;" onchange="scanNearbyDoctors()">
+              <option value="all" selected>All (Hospitals, Doctors & Medical Shops)</option>
+              <option value="hospital">🏥 Emergency Hospitals Only</option>
+              <option value="doctor">👨‍⚕️ Private Doctors & Clinics</option>
+              <option value="pharmacy">💊 Private Medical Shops (Pharmacy)</option>
             </select>
-            <button class="btn-action btn-green" onclick="scanNearbyDoctors()">📍 Scan My Location</button>
+            <select id="radiusSelect" style="display:none;" onchange="scanNearbyDoctors()">
+              <option value="5000">Within 5 km</option>
+              <option value="10000">Within 10 km</option>
+              <option value="15000">Within 15 km</option>
+              <option value="20000" selected>Within 20 km</option>
+            </select>
+            <button class="btn-action btn-green" onclick="scanNearbyDoctors()">📍 Scan / Refresh</button>
           </div>
         </div>
 
@@ -459,13 +507,13 @@
         <div id="doctorsMap"></div>
         <div class="places-list" id="placesList">
           <div class="place-card" style="color:var(--muted); text-align:center; padding:32px;">
-            Click <strong>"Scan My Location"</strong> above to detect nearby hospitals & doctors.
+            Choose <strong>Default Priority Emergency</strong> or <strong>Live Area Scan (20 km)</strong> above.
           </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: AUTOMATED EMERGENCY EMAIL ALERTS (CLEAN EMAIL-ONLY) -->
+    <!-- TAB 3: AUTOMATED EMERGENCY EMAIL ALERTS -->
     <section id="tab-alerts" class="tab-section">
       <div class="card" style="margin-bottom:16px;">
         <h3 style="font-size:1.08rem;">🚨 Automated Emergency Email Alert Settings</h3>
@@ -543,7 +591,7 @@
   <script>
     const tabTitles = {
       monitor: 'Live Patient Telemetry',
-      doctors: 'Emergency Nearby Doctors & Hospitals',
+      doctors: 'Emergency Hospitals, Doctors & Medical Shops',
       alerts: 'Automated Emergency Email Alerts',
       privacy: 'Zero-Retention Privacy Shield'
     };
@@ -557,14 +605,17 @@
 
       if (tabId === 'doctors') {
         initMapIfNeeded();
-        setTimeout(() => { if (map) map.invalidateSize(); }, 200);
+        setTimeout(() => {
+          if (map) map.invalidateSize();
+          if (!scannedPlaces.length) scanNearbyDoctors();
+        }, 200);
       }
       if (tabId === 'alerts') loadEmergencyConfig();
     }
 
     function jumpToEmergencyDoctors() {
       showTab('doctors', document.querySelectorAll('.nav-btn')[1]);
-      scanNearbyDoctors();
+      setDoctorMode('default');
     }
 
     let deferredPrompt;
@@ -692,17 +743,30 @@
 
     socket.on('emergency_alert_triggered', () => { loadEmergencyConfig(); });
 
-    // NEARBY DOCTORS + IN-APP LIVE ROUTING
+    // NEARBY DOCTORS: DEFAULT DIRECTORY + LIVE 20KM AREA SCAN + IN-APP ROUTING
     let map = null;
     let markersLayer = null;
     let routeLayer = null;
     let userCurrentLat = 22.6200;
     let userCurrentLng = 88.4150;
     let scannedPlaces = [];
+    let currentDocMode = 'default';
+
+    function setDoctorMode(mode) {
+      currentDocMode = mode;
+      document.getElementById('btnDocDefault').classList.toggle('active', mode === 'default');
+      document.getElementById('btnDocLive').classList.toggle('active', mode === 'live');
+      document.getElementById('categorySelect').style.display = mode === 'live' ? 'inline-block' : 'none';
+      document.getElementById('radiusSelect').style.display = mode === 'live' ? 'inline-block' : 'none';
+      document.getElementById('docModeTitle').textContent = mode === 'live'
+        ? '📡 Live GPS Area Scan — Hospitals, Private Doctors & Medical Shops'
+        : '🏥 Default Priority Emergency Directory (Dum Dum / Kolkata)';
+      scanNearbyDoctors();
+    }
 
     function initMapIfNeeded() {
       if (map) return;
-      map = L.map('doctorsMap').setView([userCurrentLat, userCurrentLng], 13);
+      map = L.map('doctorsMap').setView([userCurrentLat, userCurrentLng], 12);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© OpenStreetMap contributors'
       }).addTo(map);
@@ -720,7 +784,9 @@
       initMapIfNeeded();
       clearInAppRoute();
       const summary = document.getElementById('docScanSummary');
-      summary.textContent = 'Scanning GPS location and loading nearby doctors & hospitals...';
+      summary.textContent = currentDocMode === 'live'
+        ? '📡 Detecting your live GPS & scanning hospitals, private doctors & medical shops (up to 20 km)...'
+        : '🏥 Loading verified Dum Dum / Kolkata emergency hospitals...';
 
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -729,7 +795,6 @@
             if (latestPatientLat && latestPatientLng) {
               fetchNearbyPlaces(latestPatientLat, latestPatientLng);
             } else {
-              summary.textContent = 'Using Dum Dum default center for preview...';
               fetchNearbyPlaces(22.6200, 88.4150);
             }
           },
@@ -744,10 +809,11 @@
       userCurrentLat = lat;
       userCurrentLng = lng;
       const radius = document.getElementById('radiusSelect').value;
+      const category = document.getElementById('categorySelect').value;
       const summary = document.getElementById('docScanSummary');
       const listEl = document.getElementById('placesList');
 
-      map.setView([lat, lng], 14);
+      map.setView([lat, lng], currentDocMode === 'live' ? 12 : 13);
       markersLayer.clearLayers();
       routeLayer.clearLayers();
 
@@ -759,30 +825,54 @@
         fillOpacity: 1
       }).bindPopup('<b>📍 Your Current Location</b>').addTo(markersLayer);
 
+      if (currentDocMode === 'live') {
+        L.circle([lat, lng], {
+          radius: Number(radius),
+          color: '#38bdf8',
+          weight: 1.5,
+          fillColor: '#38bdf8',
+          fillOpacity: 0.05
+        }).addTo(markersLayer);
+      }
+
       try {
-        const res = await fetch(`/api/nearby-doctors?lat=${lat}&lng=${lng}&radius=${radius}`);
+        const res = await fetch(`/api/nearby-doctors?mode=${currentDocMode}&lat=${lat}&lng=${lng}&radius=${radius}&category=${category}`);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Scan failed');
 
         scannedPlaces = data.places || [];
-        summary.innerHTML = `Found <strong>${data.total_count}</strong> hospitals, clinics & doctors. Click <strong>"Show Route in App"</strong> on any card to view live distance & path right here.`;
+        summary.innerHTML = currentDocMode === 'live'
+          ? `Found <strong>${data.total_count}</strong> live hospitals, private doctors & medical shops within <strong>${data.radius_km} km</strong> of your location.`
+          : `Showing <strong>${data.total_count}</strong> verified Dum Dum / Kolkata emergency centers. Click <strong>"Show Route in App"</strong> for live navigation.`;
 
         if (!scannedPlaces.length) {
-          listEl.innerHTML = `<div class="place-card" style="color:var(--muted);">No medical centers found. Try increasing radius.</div>`;
+          listEl.innerHTML = `<div class="place-card" style="color:var(--muted);">No centers found in this radius. Try selecting <strong>20 km</strong> or switching category to <strong>All</strong>.</div>`;
           return;
         }
 
         listEl.innerHTML = scannedPlaces.map((p, idx) => {
-          L.marker([p.lat, p.lng])
+          const pinColor = p.cat === 'hospital' ? '#f43f5e' : (p.cat === 'pharmacy' ? '#10b981' : '#38bdf8');
+          const badgeHtml = p.cat === 'hospital'
+            ? `<span class="tag tag-crit" style="margin-left:6px;">🏥 Emergency</span>`
+            : (p.cat === 'pharmacy'
+              ? `<span class="tag tag-ok" style="margin-left:6px;">💊 Medical Shop</span>`
+              : `<span class="tag tag-blue" style="margin-left:6px;">👨‍⚕️ Doctor/Clinic</span>`);
+
+          L.circleMarker([p.lat, p.lng], {
+            radius: 7,
+            color: '#ffffff',
+            weight: 1.5,
+            fillColor: pinColor,
+            fillOpacity: 0.95
+          })
             .bindPopup(`<b>${p.name}</b><br>${p.type} (${p.distance_km} km)<br><button onclick="showInAppRoute(${idx})" style="margin-top:6px;padding:4px 8px;background:#0ea5e9;color:#fff;border:none;border-radius:6px;cursor:pointer;">Show Route Here</button>`)
             .addTo(markersLayer);
 
           const phoneBtn = p.phone ? `<a href="tel:${p.phone}">📞 Call ${p.phone}</a>` : '';
-          const emgBadge = p.emergency ? `<span class="tag tag-crit" style="margin-left:6px;">Emergency</span>` : '';
           return `
             <div class="place-card" id="place-card-${idx}">
               <div class="place-top">
-                <div class="place-name">${p.name} ${emgBadge}</div>
+                <div class="place-name">${p.name} ${badgeHtml}</div>
                 <div class="place-dist">${p.distance_km} km</div>
               </div>
               <div class="place-addr">${p.type} • ${p.address}</div>
@@ -794,7 +884,7 @@
           `;
         }).join('');
       } catch (err) {
-        summary.textContent = 'Could not reach server. Please try again.';
+        summary.textContent = err.message || 'Could not reach live map server. Please try again or switch to Default mode.';
       }
     }
 
@@ -874,7 +964,6 @@
         body: JSON.stringify({
           patient_name: document.getElementById('cfgPatient').value.trim(),
           email: document.getElementById('cfgEmail').value.trim(),
-          phone: '',
           alerts_enabled: true
         })
       });
