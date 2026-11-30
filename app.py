@@ -11,7 +11,7 @@ from functools import wraps
 
 import requests
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
-from flask_socketio import SocketIO, emit
+from flask_socketio import SocketIO, emit, join_room
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "vitalsync-cloud-secret-key-2026")
@@ -258,6 +258,7 @@ def logout():
     email = session.pop("user_email", None)
     if email and email in SESSION_STATES:
         SESSION_STATES[email]["vitals"] = default_vitals_state()
+        socketio.emit("vitals_update", SESSION_STATES[email]["vitals"], to=email)
     return redirect(url_for("login_page"))
 
 
@@ -313,7 +314,7 @@ def send_brevo_email(to_email: str, subject: str, html_body: str) -> str:
         return f"Email Failed ({str(e)[:45]})"
 
 
-def trigger_emergency_alert(bucket, reason: str, hr: int, spo2: int):
+def trigger_emergency_alert(email: str, bucket, reason: str, hr: int, spo2: int):
     now = time.time()
     if now - bucket["last_alert_ts"] < ALERT_COOLDOWN_SEC:
         return
@@ -345,15 +346,12 @@ def trigger_emergency_alert(bucket, reason: str, hr: int, spo2: int):
     }
     cfg.setdefault("alert_history", []).insert(0, entry)
     cfg["alert_history"] = cfg["alert_history"][:25]
+    MEMORY_ALERT_CONFIGS[email] = cfg
 
-    for k, v in SESSION_STATES.items():
-        if v is bucket:
-            MEMORY_ALERT_CONFIGS[k] = cfg
-
-    socketio.emit("emergency_alert_triggered", entry)
+    socketio.emit("emergency_alert_triggered", entry, to=email)
 
 
-def evaluate_vitals_and_alert(bucket, v: dict):
+def evaluate_vitals_and_alert(email: str, bucket, v: dict):
     hr = int(v.get("heart_rate") or 0)
     spo2 = int(v.get("spo2") or 0)
 
@@ -369,7 +367,7 @@ def evaluate_vitals_and_alert(bucket, v: dict):
     if reasons:
         v["alert_level"] = "CRITICAL"
         v["alert_message"] = " | ".join(reasons)
-        trigger_emergency_alert(bucket, ", ".join(reasons), hr, spo2)
+        trigger_emergency_alert(email, bucket, ", ".join(reasons), hr, spo2)
     elif (hr > 0 and (hr < 60 or hr > 100)) or (spo2 > 0 and spo2 < 95):
         v["alert_level"] = "WARNING"
         v["alert_message"] = f"Borderline vitals detected — HR: {hr} BPM, SpO2: {spo2}%."
@@ -445,7 +443,7 @@ def api_test_alert():
     v = bucket["vitals"]
     hr = int(v.get("heart_rate") or 128)
     spo2 = int(v.get("spo2") or 91)
-    trigger_emergency_alert(bucket, "Manual Emergency Test Alert Triggered", hr, spo2)
+    trigger_emergency_alert(email, bucket, "Manual Emergency Test Alert Triggered", hr, spo2)
     return jsonify({"ok": True})
 
 
@@ -457,17 +455,18 @@ def api_purge_data():
     bucket["vitals"] = default_vitals_state()
     bucket["packets_streamed"] = 0
     bucket["last_purge"] = now_ist().strftime("%I:%M:%S %p IST")
-    socketio.emit("vitals_update", bucket["vitals"])
+    socketio.emit("vitals_update", bucket["vitals"], to=email)
     socketio.emit("privacy_update", {
         "packets_streamed": bucket["packets_streamed"],
         "last_purge": bucket["last_purge"],
-    })
+    }, to=email)
     return jsonify({"ok": True})
 
 
 @socketio.on("connect")
 def handle_connect():
-    email = session.get("user_email") or "guest"
+    email = (session.get("user_email") or "guest").strip().lower()
+    join_room(email)
     bucket = get_session_bucket(email)
     emit("vitals_update", bucket["vitals"])
     emit("privacy_update", {
@@ -478,7 +477,7 @@ def handle_connect():
 
 @socketio.on("sensor_data")
 def handle_sensor_data(data):
-    email = session.get("user_email") or "guest"
+    email = (session.get("user_email") or "guest").strip().lower()
     bucket = get_session_bucket(email)
     v = bucket["vitals"]
 
@@ -490,21 +489,21 @@ def handle_sensor_data(data):
     v["timestamp"] = now_ist().strftime("%I:%M:%S %p")
     bucket["packets_streamed"] += 1
 
-    evaluate_vitals_and_alert(bucket, v)
+    evaluate_vitals_and_alert(email, bucket, v)
 
-    socketio.emit("vitals_update", v)
+    socketio.emit("vitals_update", v, to=email)
     socketio.emit("privacy_update", {
         "packets_streamed": bucket["packets_streamed"],
         "last_purge": bucket["last_purge"],
-    })
+    }, to=email)
 
 
 @socketio.on("sensor_disconnected")
 def handle_sensor_disconnected():
-    email = session.get("user_email") or "guest"
+    email = (session.get("user_email") or "guest").strip().lower()
     bucket = get_session_bucket(email)
     bucket["vitals"] = default_vitals_state()
-    socketio.emit("vitals_update", bucket["vitals"])
+    socketio.emit("vitals_update", bucket["vitals"], to=email)
 
 
 if __name__ == "__main__":
