@@ -742,8 +742,7 @@
     });
 
     socket.on('emergency_alert_triggered', () => { loadEmergencyConfig(); });
-
-    // NEARBY DOCTORS: DEFAULT DIRECTORY + LIVE 20KM AREA SCAN + IN-APP ROUTING
+    // NEARBY DOCTORS: DEFAULT DIRECTORY + FAST CLIENT-SIDE 20KM LIVE SCAN
     let map = null;
     let markersLayer = null;
     let routeLayer = null;
@@ -751,6 +750,16 @@
     let userCurrentLng = 88.4150;
     let scannedPlaces = [];
     let currentDocMode = 'default';
+
+    function calcDistKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) ** 2;
+      return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
+    }
 
     function setDoctorMode(mode) {
       currentDocMode = mode;
@@ -761,6 +770,16 @@
       document.getElementById('docModeTitle').textContent = mode === 'live'
         ? '📡 Live GPS Area Scan — Hospitals, Private Doctors & Medical Shops'
         : '🏥 Default Priority Emergency Directory (Dum Dum / Kolkata)';
+
+      // Strictly clear previous mode's list & map pins immediately
+      scannedPlaces = [];
+      clearInAppRoute();
+      if (markersLayer) markersLayer.clearLayers();
+      document.getElementById('placesList').innerHTML = `
+        <div class="place-card" style="color:var(--muted); text-align:center; padding:28px;">
+          ⏳ Loading ${mode === 'live' ? 'live GPS medical centers (up to 20 km)' : 'default emergency directory'}...
+        </div>`;
+
       scanNearbyDoctors();
     }
 
@@ -783,10 +802,18 @@
     function scanNearbyDoctors() {
       initMapIfNeeded();
       clearInAppRoute();
+      scannedPlaces = [];
       const summary = document.getElementById('docScanSummary');
+      const listEl = document.getElementById('placesList');
+
       summary.textContent = currentDocMode === 'live'
-        ? '📡 Detecting your live GPS & scanning hospitals, private doctors & medical shops (up to 20 km)...'
+        ? '📡 Detecting your live GPS & scanning hospitals, private doctors & medical shops...'
         : '🏥 Loading verified Dum Dum / Kolkata emergency hospitals...';
+
+      listEl.innerHTML = `
+        <div class="place-card" style="color:var(--muted); text-align:center; padding:28px;">
+          ⏳ Scanning... Please wait 2–4 seconds.
+        </div>`;
 
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
@@ -805,10 +832,73 @@
       }
     }
 
+    async function fetchLiveFromBrowserOverpass(lat, lng, radiusM, category) {
+      const regex = category === 'hospital' ? 'hospital'
+                  : category === 'doctor' ? 'clinic|doctors'
+                  : category === 'pharmacy' ? 'pharmacy'
+                  : 'hospital|clinic|doctors|pharmacy';
+
+      const ql = `[out:json][timeout:15];node["amenity"~"^${regex}$"](around:${radiusM},${lat},${lng});out 80;`;
+      const mirrors = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+      ];
+
+      let data = null;
+      for (const url of mirrors) {
+        try {
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'data=' + encodeURIComponent(ql)
+          });
+          if (resp.ok) {
+            data = await resp.json();
+            if (data && Array.isArray(data.elements)) break;
+          }
+        } catch (e) {}
+      }
+
+      if (!data || !Array.isArray(data.elements)) {
+        throw new Error('Live map server is temporarily unreachable. Please click Scan / Refresh again.');
+      }
+
+      const seen = new Set();
+      const places = [];
+      for (const el of data.elements) {
+        const tags = el.tags || {};
+        const name = (tags.name || tags['name:en'] || '').trim();
+        if (!name || el.lat == null || el.lon == null) continue;
+
+        const key = `${name.toLowerCase()}_${el.lat.toFixed(3)}_${el.lon.toFixed(3)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        const amenity = (tags.amenity || '').toLowerCase();
+        let type = 'Private Medical Shop / Pharmacy', cat = 'pharmacy', emergency = false;
+        if (amenity === 'hospital') { type = 'Emergency Hospital'; cat = 'hospital'; emergency = true; }
+        else if (amenity === 'clinic') { type = 'Clinic / Polyclinic'; cat = 'doctor'; emergency = tags.emergency === 'yes'; }
+        else if (amenity === 'doctors') { type = 'Private Doctor'; cat = 'doctor'; emergency = tags.emergency === 'yes'; }
+
+        const addr = [tags['addr:full'], tags['addr:street'], tags['addr:suburb'], tags['addr:city']].filter(Boolean).join(', ') || 'Live GPS Verified Location';
+        places.push({
+          name, type, cat, address: addr,
+          lat: el.lat, lng: el.lon,
+          phone: tags.phone || tags['contact:phone'] || '',
+          emergency,
+          distance_km: calcDistKm(lat, lng, el.lat, el.lon)
+        });
+      }
+
+      places.sort((a, b) => a.distance_km - b.distance_km);
+      return places;
+    }
+
     async function fetchNearbyPlaces(lat, lng) {
       userCurrentLat = lat;
       userCurrentLng = lng;
-      const radius = document.getElementById('radiusSelect').value;
+      const radius = Number(document.getElementById('radiusSelect').value);
       const category = document.getElementById('categorySelect').value;
       const summary = document.getElementById('docScanSummary');
       const listEl = document.getElementById('placesList');
@@ -818,35 +908,29 @@
       routeLayer.clearLayers();
 
       L.circleMarker([lat, lng], {
-        radius: 9,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#0ea5e9',
-        fillOpacity: 1
+        radius: 9, color: '#ffffff', weight: 2, fillColor: '#0ea5e9', fillOpacity: 1
       }).bindPopup('<b>📍 Your Current Location</b>').addTo(markersLayer);
 
       if (currentDocMode === 'live') {
         L.circle([lat, lng], {
-          radius: Number(radius),
-          color: '#38bdf8',
-          weight: 1.5,
-          fillColor: '#38bdf8',
-          fillOpacity: 0.05
+          radius: radius, color: '#38bdf8', weight: 1.5, fillColor: '#38bdf8', fillOpacity: 0.05
         }).addTo(markersLayer);
       }
 
       try {
-        const res = await fetch(`/api/nearby-doctors?mode=${currentDocMode}&lat=${lat}&lng=${lng}&radius=${radius}&category=${category}`);
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'Scan failed');
-
-        scannedPlaces = data.places || [];
-        summary.innerHTML = currentDocMode === 'live'
-          ? `Found <strong>${data.total_count}</strong> live hospitals, private doctors & medical shops within <strong>${data.radius_km} km</strong> of your location.`
-          : `Showing <strong>${data.total_count}</strong> verified Dum Dum / Kolkata emergency centers. Click <strong>"Show Route in App"</strong> for live navigation.`;
+        if (currentDocMode === 'live') {
+          scannedPlaces = await fetchLiveFromBrowserOverpass(lat, lng, radius, category);
+          summary.innerHTML = `Found <strong>${scannedPlaces.length}</strong> live hospitals, private doctors & medical shops within <strong>${(radius / 1000).toFixed(0)} km</strong> of your location.`;
+        } else {
+          const res = await fetch(`/api/nearby-doctors?mode=default&lat=${lat}&lng=${lng}`);
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Failed to load default directory');
+          scannedPlaces = data.places || [];
+          summary.innerHTML = `Showing <strong>${scannedPlaces.length}</strong> verified Dum Dum / Kolkata emergency centers. Click <strong>"Show Route in App"</strong> for live navigation.`;
+        }
 
         if (!scannedPlaces.length) {
-          listEl.innerHTML = `<div class="place-card" style="color:var(--muted);">No centers found in this radius. Try selecting <strong>20 km</strong> or switching category to <strong>All</strong>.</div>`;
+          listEl.innerHTML = `<div class="place-card" style="color:var(--muted); text-align:center; padding:28px;">No centers found in this area/category. Try increasing radius to <strong>20 km</strong> or selecting <strong>All</strong>.</div>`;
           return;
         }
 
@@ -859,11 +943,7 @@
               : `<span class="tag tag-blue" style="margin-left:6px;">👨‍⚕️ Doctor/Clinic</span>`);
 
           L.circleMarker([p.lat, p.lng], {
-            radius: 7,
-            color: '#ffffff',
-            weight: 1.5,
-            fillColor: pinColor,
-            fillOpacity: 0.95
+            radius: 7, color: '#ffffff', weight: 1.5, fillColor: pinColor, fillOpacity: 0.95
           })
             .bindPopup(`<b>${p.name}</b><br>${p.type} (${p.distance_km} km)<br><button onclick="showInAppRoute(${idx})" style="margin-top:6px;padding:4px 8px;background:#0ea5e9;color:#fff;border:none;border-radius:6px;cursor:pointer;">Show Route Here</button>`)
             .addTo(markersLayer);
@@ -884,7 +964,9 @@
           `;
         }).join('');
       } catch (err) {
-        summary.textContent = err.message || 'Could not reach live map server. Please try again or switch to Default mode.';
+        scannedPlaces = [];
+        summary.textContent = err.message || 'Live scan failed. Please click Scan / Refresh again.';
+        listEl.innerHTML = `<div class="place-card" style="color:#fda4af; text-align:center; padding:28px;">⚠️ ${err.message || 'Could not load live results. Please retry.'}</div>`;
       }
     }
 
@@ -930,6 +1012,7 @@
       map.fitBounds(directLine.getBounds(), { padding: [45, 45] });
       infoText.innerHTML = `📍 <strong>${place.name}</strong> • Direct Distance: <strong>${place.distance_km} km</strong>`;
     }
+   
 
     // EMERGENCY EMAIL CONTACT & PRIVACY ACTIONS
     async function loadEmergencyConfig() {
