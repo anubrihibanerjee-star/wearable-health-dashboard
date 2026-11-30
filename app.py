@@ -386,34 +386,149 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 VERIFIED_KOLKATA_HOSPITALS = [
-    {"name": "ILS Hospitals Dum Dum", "type": "Multi-Speciality Hospital", "address": "1, Mall Road, Dum Dum, Kolkata 700080", "lat": 22.6345, "lng": 88.4182, "phone": "+913371001000", "emergency": True},
-    {"name": "Apollo Clinic Dum Dum (Nagerbazar)", "type": "Polyclinic & Diagnostics", "address": "155, Jessore Road, Nagerbazar, Dum Dum, Kolkata 700074", "lat": 22.6268, "lng": 88.4235, "phone": "+913340212525", "emergency": False},
-    {"name": "Charnock Hospital", "type": "Multi-Speciality & Critical Care", "address": "BMC 195, Teghoria, VIP Road, Kolkata 700157", "lat": 22.6164, "lng": 88.4368, "phone": "+913340500500", "emergency": True},
-    {"name": "Desbandhu Nursing Home & Polyclinic", "type": "Nursing Home & General Physicians", "address": "Gorabazar, Dum Dum, Kolkata 700028", "lat": 22.6215, "lng": 88.4095, "phone": "+913325592410", "emergency": True},
-    {"name": "R.G. Kar Medical College & Hospital", "type": "Government Medical College Hospital", "address": "1, Khudiram Bose Sarani, Belgachia, Kolkata 700004", "lat": 22.6019, "lng": 88.3827, "phone": "+913325557656", "emergency": True},
-    {"name": "Calcutta National Medical College", "type": "Government Medical College Hospital", "address": "24, Gorachand Road, Beniapukur, Kolkata 700014", "lat": 22.5484, "lng": 88.3746, "phone": "+913322841225", "emergency": True},
-    {"name": "S.S.K.M. / IPGMER Hospital", "type": "Government Super-Speciality Hospital", "address": "244, AJC Bose Road, Bhowanipore, Kolkata 700020", "lat": 22.5403, "lng": 88.3425, "phone": "+913322236026", "emergency": True},
+    {"name": "ILS Hospitals, Dum Dum", "type": "Multi-Speciality Emergency Hospital", "cat": "hospital", "address": "1, Mall Road, Dum Dum, Kolkata 700028", "lat": 22.6345, "lng": 88.4182, "phone": "+913340315001", "emergency": True},
+    {"name": "Apollo Clinic (Jessore Road / Bangur)", "type": "Polyclinic & Doctors", "cat": "doctor", "address": "986/3, Jessore Road, Bangur Avenue, Kolkata 700055", "lat": 22.6078, "lng": 88.4065, "phone": "+919330003352", "emergency": False},
+    {"name": "Charnock Hospital", "type": "Multi-Speciality & Critical Care", "cat": "hospital", "address": "BMC 195, Biswa Bangla Sarani, Teghoria, Kolkata 700052", "lat": 22.6164, "lng": 88.4368, "phone": "+913340500500", "emergency": True},
+    {"name": "Tulip Nursing Home", "type": "24x7 Nursing Home & Emergency", "cat": "hospital", "address": "96, Rishi Bankim Chandra Rd, Gorabazar, Dum Dum, Kolkata 700028", "lat": 22.6215, "lng": 88.4095, "phone": "+913325299045", "emergency": True},
+    {"name": "R.G. Kar Medical College & Hospital", "type": "Government Medical College & Trauma Center", "cat": "hospital", "address": "1, Khudiram Bose Sarani, Belgachia, Kolkata 700004", "lat": 22.6019, "lng": 88.3827, "phone": "+913325557656", "emergency": True},
+    {"name": "Calcutta National Medical College & Hospital", "type": "Government Medical College Hospital", "cat": "hospital", "address": "32, Gorachand Road, Beniapukur, Kolkata 700014", "lat": 22.5484, "lng": 88.3746, "phone": "+919784614520", "emergency": True},
+    {"name": "IPGMER & S.S.K.M. Hospital", "type": "Government Super-Speciality Hospital", "cat": "hospital", "address": "244, AJC Bose Road, Bhowanipore, Kolkata 700071", "lat": 22.5403, "lng": 88.3425, "phone": "+913322236026", "emergency": True},
 ]
+
+
+def query_overpass_medical(lat: float, lng: float, radius_m: int, category: str):
+    if category == "hospital":
+        amenity_regex = "hospital"
+    elif category == "doctor":
+        amenity_regex = "clinic|doctors"
+    elif category == "pharmacy":
+        amenity_regex = "pharmacy"
+    else:
+        amenity_regex = "hospital|clinic|doctors|pharmacy"
+
+    overpass_ql = f"""
+    [out:json][timeout:18];
+    (
+      node["amenity"~"^{amenity_regex}$"](around:{radius_m},{lat},{lng});
+      way["amenity"~"^{amenity_regex}$"](around:{radius_m},{lat},{lng});
+    );
+    out center 120;
+    """
+
+    endpoints = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+    ]
+
+    data = None
+    for url in endpoints:
+        try:
+            resp = requests.post(url, data={"data": overpass_ql}, timeout=18)
+            if resp.status_code == 200:
+                data = resp.json()
+                break
+        except Exception:
+            continue
+
+    if not data or "elements" not in data:
+        return None
+
+    places = []
+    seen = set()
+    for el in data.get("elements", []):
+        tags = el.get("tags") or {}
+        name = (tags.get("name") or tags.get("name:en") or "").strip()
+        if not name:
+            continue
+
+        p_lat = el.get("lat") or (el.get("center") or {}).get("lat")
+        p_lng = el.get("lon") or (el.get("center") or {}).get("lon")
+        if p_lat is None or p_lng is None:
+            continue
+
+        dedup_key = (name.lower(), round(float(p_lat), 3), round(float(p_lng), 3))
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+
+        amenity = (tags.get("amenity") or "").lower()
+        if amenity == "hospital":
+            p_type, p_cat, is_emg = "Emergency Hospital", "hospital", True
+        elif amenity == "clinic":
+            p_type, p_cat, is_emg = "Clinic / Polyclinic", "doctor", tags.get("emergency") == "yes"
+        elif amenity == "doctors":
+            p_type, p_cat, is_emg = "Private Doctor", "doctor", tags.get("emergency") == "yes"
+        else:
+            p_type, p_cat, is_emg = "Private Medical Shop / Pharmacy", "pharmacy", False
+
+        addr_parts = [
+            tags.get("addr:full"),
+            tags.get("addr:street"),
+            tags.get("addr:suburb"),
+            tags.get("addr:city"),
+        ]
+        address = ", ".join([a for a in addr_parts if a]) or "Live GPS Verified Location"
+        phone = tags.get("phone") or tags.get("contact:phone") or ""
+        dist = haversine_km(lat, lng, float(p_lat), float(p_lng))
+
+        places.append({
+            "name": name,
+            "type": p_type,
+            "cat": p_cat,
+            "address": address,
+            "lat": float(p_lat),
+            "lng": float(p_lng),
+            "phone": phone,
+            "emergency": is_emg,
+            "distance_km": dist,
+        })
+
+    places.sort(key=lambda x: x["distance_km"])
+    return places[:75]
 
 
 @app.route("/api/nearby-doctors")
 @login_required
 def api_nearby_doctors():
+    mode = (request.args.get("mode") or "default").strip().lower()
+    category = (request.args.get("category") or "all").strip().lower()
     try:
         lat = float(request.args.get("lat", 22.6200))
         lng = float(request.args.get("lng", 88.4150))
-        radius_km = float(request.args.get("radius", 4000)) / 1000.0
+        radius_m = int(float(request.args.get("radius", 20000)))
     except Exception:
-        lat, lng, radius_km = 22.6200, 88.4150, 4.0
+        lat, lng, radius_m = 22.6200, 88.4150, 20000
 
+    radius_m = max(1000, min(radius_m, 25000))
+
+    if mode == "live":
+        live_places = query_overpass_medical(lat, lng, radius_m, category)
+        if live_places is None:
+            return jsonify({
+                "ok": False,
+                "error": "Live map server is busy right now. Please retry or use Default Emergency Directory.",
+            })
+        return jsonify({
+            "ok": True,
+            "mode": "live",
+            "radius_km": round(radius_m / 1000.0, 1),
+            "total_count": len(live_places),
+            "places": live_places,
+        })
+
+    # Default priority emergency directory (Dum Dum / Kolkata)
     places = []
     for h in VERIFIED_KOLKATA_HOSPITALS:
         dist = haversine_km(lat, lng, h["lat"], h["lng"])
-        if dist <= max(radius_km, 12.0):
-            places.append({**h, "distance_km": dist})
+        places.append({**h, "distance_km": dist})
 
     places.sort(key=lambda x: x["distance_km"])
-    return jsonify({"ok": True, "total_count": len(places), "places": places})
+    return jsonify({
+        "ok": True,
+        "mode": "default",
+        "total_count": len(places),
+        "places": places,
+    })
 
 
 @app.route("/api/emergency-contact", methods=["GET", "POST"])
