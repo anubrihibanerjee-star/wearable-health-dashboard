@@ -3,33 +3,37 @@ monkey.patch_all()
 
 import os
 import time
-import json
 import math
 import sqlite3
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from functools import wraps
 
 import requests
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
-from flask_socketio import SocketIO, emit, join_room
+from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "vitalsync-cloud-secret-key-2026")
 
 socketio = SocketIO(app, async_mode="gevent", cors_allowed_origins="*")
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def now_ist():
+    return datetime.now(IST)
+
+
 DB_PATH = os.environ.get("SQLITE_DB_PATH", "vitalsync.db")
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
 SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "").strip()
 
-# Alert thresholds & fast demo cooldown
 HR_LOW_CRIT = 50
 HR_HIGH_CRIT = 120
 SPO2_LOW_CRIT = 92
 ALERT_COOLDOWN_SEC = 10
 
-# In-memory backup store so accounts & alert configs survive restarts cleanly
 MEMORY_USERS = {}
 MEMORY_ALERT_CONFIGS = {}
 SESSION_STATES = {}
@@ -82,7 +86,7 @@ def save_user_record(email: str, password: str, full_name: str = "Clinical User"
                 password_hash = excluded.password_hash,
                 full_name = excluded.full_name,
                 specialty = excluded.specialty
-        """, (email_norm, pw_hash, record["full_name"], record["specialty"], datetime.now().isoformat()))
+        """, (email_norm, pw_hash, record["full_name"], record["specialty"], now_ist().isoformat()))
         conn.commit()
         conn.close()
     except Exception as e:
@@ -113,7 +117,7 @@ def get_user_record(email: str):
 
 def default_vitals_state():
     return {
-        "timestamp": datetime.now().strftime("%H:%M:%S"),
+        "timestamp": now_ist().strftime("%I:%M:%S %p"),
         "heart_rate": 0,
         "spo2": 0,
         "steps": 0,
@@ -238,7 +242,6 @@ def login_page():
                 get_session_bucket(email)
                 return redirect(url_for("dashboard"))
             elif not existing:
-                # Seamless re-registration after cloud container recycle if user signs in directly
                 save_user_record(email, password, full_name, specialty)
                 session["user_email"] = email
                 session.permanent = True
@@ -319,7 +322,7 @@ def trigger_emergency_alert(bucket, reason: str, hr: int, spo2: int):
     cfg = bucket["alert_config"]
     patient = cfg.get("patient_name") or "Patient #01"
     to_email = (cfg.get("email") or "").strip()
-    ts = datetime.now().strftime("%I:%M:%S %p")
+    ts = now_ist().strftime("%I:%M:%S %p IST")
 
     subject = f"🚨 VitalSync Alert: {reason} ({patient})"
     html = f"""
@@ -453,7 +456,7 @@ def api_purge_data():
     bucket = get_session_bucket(email)
     bucket["vitals"] = default_vitals_state()
     bucket["packets_streamed"] = 0
-    bucket["last_purge"] = datetime.now().strftime("%H:%M:%S")
+    bucket["last_purge"] = now_ist().strftime("%I:%M:%S %p IST")
     socketio.emit("vitals_update", bucket["vitals"])
     socketio.emit("privacy_update", {
         "packets_streamed": bucket["packets_streamed"],
@@ -484,7 +487,7 @@ def handle_sensor_data(data):
             if field in data:
                 v[field] = data[field]
 
-    v["timestamp"] = datetime.now().strftime("%H:%M:%S")
+    v["timestamp"] = now_ist().strftime("%I:%M:%S %p")
     bucket["packets_streamed"] += 1
 
     evaluate_vitals_and_alert(bucket, v)
